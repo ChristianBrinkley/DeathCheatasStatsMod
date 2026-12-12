@@ -102,11 +102,19 @@ public static class RelicStats
         Prefix(harmony, typeof(Hook), nameof(Hook.AfterModifyingHpLostBeforeOsty), nameof(CommitPrevented));
         Prefix(harmony, typeof(Hook), nameof(Hook.AfterModifyingHpLostAfterOsty), nameof(CommitPrevented));
 
-        PatchRelicModifiers(harmony);
-
-        FindMaxEnergyRelics();
         Prefix(harmony, typeof(Hook), nameof(Hook.AfterEnergyReset), nameof(OnEnergyReset));
-        MainFile.Logger.Info($"Relic stats: tracking {MaxEnergyRelicTypes.Count} max energy relics.");
+    }
+
+    /// <summary>
+    /// Per relic type setup, run once for each relic type by <see cref="RelicTypeScanner"/>: patches the type's
+    /// Modify* overrides and notes whether it changes max energy. Returns the number of methods patched.
+    /// </summary>
+    public static int PatchRelicType(Harmony harmony, Type type)
+    {
+        var maxEnergy = type.GetMethod(nameof(AbstractModel.ModifyMaxEnergy), BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (maxEnergy != null && maxEnergy.DeclaringType != typeof(AbstractModel))
+            MaxEnergyRelicTypes.Add(type);
+        return PatchRelicModifiers(harmony, type);
     }
 
     // ---------- Expected stats (shown as 0 before the relic first activates) ----------
@@ -383,32 +391,30 @@ public static class RelicStats
         ["ModifyHpLostAfterOstyLate"] = (Prevented, "amount", -1, ModifyMode.Replace),
     };
 
-    private static void PatchRelicModifiers(Harmony harmony)
+    private static readonly HarmonyMethod ModifyPostfix = new(typeof(RelicStats), nameof(AfterRelicModify));
+
+    private static int PatchRelicModifiers(Harmony harmony, Type type)
     {
-        var postfix = new HarmonyMethod(typeof(RelicStats), nameof(AfterRelicModify));
         var count = 0;
-        foreach (var type in RelicContext.RelicTypes())
+        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            if (!method.IsVirtual || method.IsAbstract || method.ReturnType != typeof(decimal)) continue;
+            if (method.GetBaseDefinition().DeclaringType != typeof(AbstractModel)) continue;
+            if (!ModifierHooks.TryGetValue(method.Name, out var info)) continue;
+            var index = Array.FindIndex(method.GetParameters(), p => p.Name == info.Param);
+            if (index < 0) continue;
+            try
             {
-                if (!method.IsVirtual || method.IsAbstract || method.ReturnType != typeof(decimal)) continue;
-                if (method.GetBaseDefinition().DeclaringType != typeof(AbstractModel)) continue;
-                if (!ModifierHooks.TryGetValue(method.Name, out var info)) continue;
-                var index = Array.FindIndex(method.GetParameters(), p => p.Name == info.Param);
-                if (index < 0) continue;
-                try
-                {
-                    ModifierMethods[method] = (info.Kind, index, info.Sign, info.Mode);
-                    harmony.Patch(method, postfix: postfix);
-                    count++;
-                }
-                catch (Exception e)
-                {
-                    MainFile.Logger.Warn($"Could not patch {type.Name}.{method.Name}: {e.Message}");
-                }
+                ModifierMethods[method] = (info.Kind, index, info.Sign, info.Mode);
+                harmony.Patch(method, postfix: ModifyPostfix);
+                count++;
+            }
+            catch (Exception e)
+            {
+                MainFile.Logger.Warn($"Could not patch {type.Name}.{method.Name}: {e.Message}");
             }
         }
-        MainFile.Logger.Info($"Relic stats: patched {count} relic modifier hooks.");
+        return count;
     }
 
     private static void AfterRelicModify(RelicModel __instance, object[] __args, decimal __result, MethodBase __originalMethod)
@@ -460,18 +466,10 @@ public static class RelicStats
 
     // ---------- Max energy relics (Sozu, Philosopher's Stone, ...) ----------
 
-    // Relic types that override ModifyMaxEnergy. Filled in Initialize.
+    // Relic types that override ModifyMaxEnergy. Filled by PatchRelicType.
     private static readonly HashSet<Type> MaxEnergyRelicTypes = new();
 
-    private static void FindMaxEnergyRelics()
-    {
-        foreach (var type in RelicContext.RelicTypes())
-        {
-            var method = type.GetMethod(nameof(AbstractModel.ModifyMaxEnergy), BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            if (method != null && method.DeclaringType != typeof(AbstractModel))
-                MaxEnergyRelicTypes.Add(type);
-        }
-    }
+    public static int MaxEnergyRelicCount => MaxEnergyRelicTypes.Count;
 
     // ModifyMaxEnergy is also called for UI display, so instead of patching it, credit each relic's
     // energy bonus once per turn when the game refills the player's energy.

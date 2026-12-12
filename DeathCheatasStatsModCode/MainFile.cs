@@ -30,5 +30,6 @@ public partial class MainFile : Node
         // These patch every relic subclass dynamically, so they can't use [HarmonyPatch] attributes.
         RelicStats.Initialize(harmony);
         RelicContext.Initialize(harmony);
+        RelicTypeScanner.Initialize(harmony); // patches each relic class, including ones from mods loaded later
     }
 }

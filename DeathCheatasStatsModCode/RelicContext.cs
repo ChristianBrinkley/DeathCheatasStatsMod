@@ -20,24 +20,12 @@ public static class RelicContext
     /// <summary>The relic whose hook is currently executing, or null.</summary>
     public static RelicModel? Current => CurrentRelic.Value;
 
+    private static readonly HarmonyMethod RelicPrefix = new(typeof(RelicHookPatch), nameof(RelicHookPatch.Prefix));
+    private static readonly HarmonyMethod RelicFinalizer = new(typeof(RelicHookPatch), nameof(RelicHookPatch.Finalizer));
+
+    /// <summary>Patches the game's Hook.* dispatchers. Relic classes are patched by <see cref="PatchRelicType"/>.</summary>
     public static void Initialize(Harmony harmony)
     {
-        var relicPrefix = new HarmonyMethod(typeof(RelicHookPatch), nameof(RelicHookPatch.Prefix));
-        var relicFinalizer = new HarmonyMethod(typeof(RelicHookPatch), nameof(RelicHookPatch.Finalizer));
-        var relicCount = 0;
-        foreach (var method in FindRelicTaskHooks())
-        {
-            try
-            {
-                harmony.Patch(method, prefix: relicPrefix, finalizer: relicFinalizer);
-                relicCount++;
-            }
-            catch (Exception e)
-            {
-                MainFile.Logger.Warn($"Could not patch relic hook {method.DeclaringType?.Name}.{method.Name}: {e.Message}");
-            }
-        }
-
         // Runs after any stat-recording prefix on the same Hook method (those use Priority.First).
         var hookPrefix = new HarmonyMethod(typeof(HookDispatchPatch), nameof(HookDispatchPatch.Prefix))
             { priority = Priority.Last };
@@ -57,39 +45,32 @@ public static class RelicContext
             }
         }
 
-        MainFile.Logger.Info($"Relic stats: patched {relicCount} relic hooks and {hookCount} hook dispatchers.");
+        MainFile.Logger.Info($"Relic stats: patched {hookCount} hook dispatchers.");
     }
 
-    /// <summary>All concrete relic methods that override an AbstractModel/RelicModel virtual returning Task.</summary>
-    private static IEnumerable<MethodInfo> FindRelicTaskHooks()
+    /// <summary>
+    /// Patches every hook override of one relic class (methods overriding an AbstractModel/RelicModel virtual
+    /// that returns Task) so it sets <see cref="Current"/> while it runs. Returns the number of methods patched.
+    /// </summary>
+    public static int PatchRelicType(Harmony harmony, Type type)
     {
-        foreach (var type in RelicTypes())
+        var count = 0;
+        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         {
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            if (method.ReturnType != typeof(Task) || !method.IsVirtual || method.IsAbstract) continue;
+            var baseType = method.GetBaseDefinition().DeclaringType;
+            if (baseType != typeof(AbstractModel) && baseType != typeof(RelicModel)) continue;
+            try
             {
-                if (method.ReturnType != typeof(Task) || !method.IsVirtual || method.IsAbstract) continue;
-                var baseType = method.GetBaseDefinition().DeclaringType;
-                if (baseType == typeof(AbstractModel) || baseType == typeof(RelicModel))
-                    yield return method;
+                harmony.Patch(method, prefix: RelicPrefix, finalizer: RelicFinalizer);
+                count++;
+            }
+            catch (Exception e)
+            {
+                MainFile.Logger.Warn($"Could not patch relic hook {type.Name}.{method.Name}: {e.Message}");
             }
         }
-    }
-
-    /// <summary>Every concrete RelicModel subclass in the game and in any mod loaded so far.</summary>
-    public static IEnumerable<Type> RelicTypes()
-    {
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            if (assembly.IsDynamic) continue;
-            Type?[] types;
-            try { types = assembly.GetTypes(); }
-            catch (ReflectionTypeLoadException e) { types = e.Types; }
-            catch { continue; }
-
-            foreach (var type in types)
-                if (type is { IsAbstract: false } && type.IsSubclassOf(typeof(RelicModel)))
-                    yield return type;
-        }
+        return count;
     }
 
     private static class RelicHookPatch
