@@ -3,7 +3,7 @@
   "name": "DeathCheatasStatsMod",
   "author": "DeathCheata",
   "description": "Adds extra info to relic tooltips during a run.",
-  "version": "v0.0.0",
+  "version": "v0.1.0",
   "min_game_version": "0.115.0",
   "has_pck": true,
   "has_dll": true,
