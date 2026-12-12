@@ -130,7 +130,16 @@ public static class RelicStats
         return kinds;
     }
 
-    // Relic type -> "Class.Method" of every MegaCrit *Cmd method its code calls. Cached per type.
+    // Recorded by the scan when a relic's code calls RelicModel.Flash (which counts as an activation).
+    private const string FlashCall = "RelicModel.Flash";
+
+    /// <summary>
+    /// True for relics that never call Flash (Strike Dummy, Miniature Cannon, Ring of the Snake, ...).
+    /// They change values silently, so their modifier effects are counted as activations instead.
+    /// </summary>
+    private static bool NeverFlashes(RelicModel relic) => !CalledCommands(relic.GetType()).Contains(FlashCall);
+
+    // Relic type -> "Class.Method" of every MegaCrit *Cmd method its code calls (plus FlashCall). Cached per type.
     private static readonly Dictionary<Type, HashSet<string>> CommandsByType = new();
 
     /// <summary>
@@ -177,6 +186,8 @@ public static class RelicStats
                 var owner = target?.DeclaringType;
                 if (owner?.Namespace == "MegaCrit.Sts2.Core.Commands")
                     calls.Add($"{owner.Name}.{target!.Name}");
+                else if (owner == typeof(RelicModel) && target!.Name == nameof(RelicModel.Flash))
+                    calls.Add(FlashCall);
             }
             catch
             {
@@ -445,6 +456,7 @@ public static class RelicStats
                 _ => kind,
             };
             Add(relic, key, key == kind ? delta : -delta);
+            if (NeverFlashes(relic)) RelicStatStore.Add(relic, RelicStatStore.Activations, 1);
         }
     });
 
