@@ -345,25 +345,33 @@ public static class RelicStats
     // kind -> relic -> amount the relic changed the value by during the current Modify pass.
     private static readonly Dictionary<string, Dictionary<RelicModel, decimal>> Pending = new();
 
-    // Patched relic Modify* override -> (stat kind, index of the input value parameter, sign).
-    private static readonly Dictionary<MethodBase, (string Kind, int ArgIndex, int Sign)> ModifierMethods = new();
-
-    // Base hook name -> (stat kind, input parameter name, sign). Sign -1: the relic is credited for reducing the value.
-    private static readonly Dictionary<string, (string Kind, string Param, int Sign)> ModifierHooks = new()
+    /// <summary>How the game uses a Modify* hook's return value (see the Hook.Modify* dispatchers).</summary>
+    private enum ModifyMode
     {
-        ["ModifyBlockAdditive"] = (ExtraBlock, "block", 1),
-        ["ModifyBlockMultiplicative"] = (ExtraBlock, "block", 1),
-        ["ModifyDamageAdditive"] = (ExtraDamage, "amount", 1),
-        ["ModifyDamageMultiplicative"] = (ExtraDamage, "amount", 1),
-        ["ModifyDamageMultiplicativeLate"] = (ExtraDamage, "amount", 1),
-        ["ModifyHandDraw"] = (ExtraDraw, "count", 1),
-        ["ModifyHandDrawLate"] = (ExtraDraw, "count", 1),
-        ["ModifyEnergyGain"] = (ExtraEnergy, "amount", 1),
-        ["ModifyGoldGained"] = (ExtraGold, "amount", 1),
-        ["ModifyHpLostBeforeOsty"] = (Prevented, "amount", -1),
-        ["ModifyHpLostBeforeOstyLate"] = (Prevented, "amount", -1),
-        ["ModifyHpLostAfterOsty"] = (Prevented, "amount", -1),
-        ["ModifyHpLostAfterOstyLate"] = (Prevented, "amount", -1),
+        Replace,  // the new value (hand draw, energy, gold, HP loss)
+        Bonus,    // an amount added to the value, 0 = no change (damage/block additive)
+        Factor,   // a multiplier, 1 = no change (damage/block multiplicative)
+    }
+
+    // Patched relic Modify* override -> (stat kind, index of the input value parameter, sign, mode).
+    private static readonly Dictionary<MethodBase, (string Kind, int ArgIndex, int Sign, ModifyMode Mode)> ModifierMethods = new();
+
+    // Base hook name -> (stat kind, input parameter name, sign, mode). Sign -1: the relic is credited for reducing the value.
+    private static readonly Dictionary<string, (string Kind, string Param, int Sign, ModifyMode Mode)> ModifierHooks = new()
+    {
+        ["ModifyBlockAdditive"] = (ExtraBlock, "block", 1, ModifyMode.Bonus),
+        ["ModifyBlockMultiplicative"] = (ExtraBlock, "block", 1, ModifyMode.Factor),
+        ["ModifyDamageAdditive"] = (ExtraDamage, "amount", 1, ModifyMode.Bonus),
+        ["ModifyDamageMultiplicative"] = (ExtraDamage, "amount", 1, ModifyMode.Factor),
+        ["ModifyDamageMultiplicativeLate"] = (ExtraDamage, "amount", 1, ModifyMode.Factor),
+        ["ModifyHandDraw"] = (ExtraDraw, "count", 1, ModifyMode.Replace),
+        ["ModifyHandDrawLate"] = (ExtraDraw, "count", 1, ModifyMode.Replace),
+        ["ModifyEnergyGain"] = (ExtraEnergy, "amount", 1, ModifyMode.Replace),
+        ["ModifyGoldGained"] = (ExtraGold, "amount", 1, ModifyMode.Replace),
+        ["ModifyHpLostBeforeOsty"] = (Prevented, "amount", -1, ModifyMode.Replace),
+        ["ModifyHpLostBeforeOstyLate"] = (Prevented, "amount", -1, ModifyMode.Replace),
+        ["ModifyHpLostAfterOsty"] = (Prevented, "amount", -1, ModifyMode.Replace),
+        ["ModifyHpLostAfterOstyLate"] = (Prevented, "amount", -1, ModifyMode.Replace),
     };
 
     private static void PatchRelicModifiers(Harmony harmony)
@@ -381,7 +389,7 @@ public static class RelicStats
                 if (index < 0) continue;
                 try
                 {
-                    ModifierMethods[method] = (info.Kind, index, info.Sign);
+                    ModifierMethods[method] = (info.Kind, index, info.Sign, info.Mode);
                     harmony.Patch(method, postfix: postfix);
                     count++;
                 }
@@ -399,7 +407,14 @@ public static class RelicStats
         try
         {
             if (!ModifierMethods.TryGetValue(__originalMethod, out var info)) return;
-            var delta = (__result - (decimal)__args[info.ArgIndex]) * info.Sign;
+            var input = (decimal)__args[info.ArgIndex];
+            var change = info.Mode switch
+            {
+                ModifyMode.Bonus => __result,
+                ModifyMode.Factor => input * (__result - 1),
+                _ => __result - input,
+            };
+            var delta = change * info.Sign;
             if (delta == 0) return;
             if (!Pending.TryGetValue(info.Kind, out var byRelic)) Pending[info.Kind] = byRelic = new();
             byRelic[__instance] = byRelic.GetValueOrDefault(__instance) + delta;
