@@ -4,7 +4,9 @@ using System.Text;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves.Managers;
 
 namespace DeathCheatasStatsMod.DeathCheatasStatsModCode;
 
@@ -119,7 +121,7 @@ public static class RelicStatStore
         if (key == 0) return false;
         if (key == _runKey) return true;
 
-        Save();
+        // A different run: anything unsaved from the previous one is past its last game save, so drop it.
         _runKey = key;
         _stats = Load(key);
         _dirty = false;
@@ -202,20 +204,21 @@ public static class RelicStatStore
         }
     }
 
-    // Save our file whenever the game saves the run.
-    [HarmonyPatch(typeof(RunManager), nameof(RunManager.ToSave))]
-    [HarmonyPostfix]
-    private static void AfterGameSave()
+    // Save our file exactly when the game writes its run save (entering a floor, after combat, some
+    // event choices). Continuing a run goes back to the last of these saves, so our stats do too.
+    [HarmonyPatch(typeof(RunSaveManager), nameof(RunSaveManager.SaveRun), typeof(AbstractRoom))]
+    [HarmonyPrefix]
+    private static void BeforeGameSave()
     {
         if (_runKey != 0 && _runKey == CurrentStartTime()) Save();
     }
 
-    // Leaving the run (save & quit, disconnect): save, then forget it so the next run starts clean.
+    // Leaving the run (save & quit, disconnect): drop anything recorded since the game's last save,
+    // since continuing replays it from that point and would otherwise count it twice.
     [HarmonyPatch(typeof(RunManager), nameof(RunManager.CleanUp))]
     [HarmonyPrefix]
     private static void BeforeCleanUp()
     {
-        Save();
         _runKey = 0;
         _stats = new();
         _dirty = false;
