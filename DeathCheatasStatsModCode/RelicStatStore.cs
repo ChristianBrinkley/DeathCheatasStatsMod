@@ -77,7 +77,33 @@ public static class RelicStatStore
             if (ReferenceEquals(r, relic)) break;
             if (r.Id.Equals(relic.Id)) copy++;
         }
-        return $"{owner.NetId}/{relic.Id.Category}/{relic.Id.Entry}/{copy}";
+        return MakeKey(owner.NetId, relic.Id, copy);
+    }
+
+    /// <summary>The key a relic's stats are stored under: owner NetId, relic id, and which copy it is (0 = first).</summary>
+    public static string MakeKey(ulong netId, ModelId id, int copy) => $"{netId}/{id.Category}/{id.Entry}/{copy}";
+
+    private static long _historyKey;
+    private static Dictionary<string, Dictionary<string, int>>? _historyStats; // null = that run has no file
+
+    /// <summary>
+    /// Stats of a relic from any saved run (for the Run History screen). Null if the run has no stats file,
+    /// e.g. it was played without the mod; empty if the file exists but the relic never recorded anything.
+    /// </summary>
+    public static Dictionary<string, int>? GetHistory(long startTime, string relicKey)
+    {
+        if (startTime == 0) return null;
+        if (startTime == _runKey) // the run currently loaded in memory (e.g. just ended)
+            return _stats.TryGetValue(relicKey, out var live) ? new Dictionary<string, int>(live) : new Dictionary<string, int>();
+
+        if (startTime != _historyKey)
+        {
+            _historyKey = startTime;
+            var storage = Storage();
+            _historyStats = storage != null && storage.Exists(FileName(startTime)) ? Load(startTime) : null;
+        }
+        if (_historyStats == null) return null;
+        return _historyStats.TryGetValue(relicKey, out var s) ? new Dictionary<string, int>(s) : new Dictionary<string, int>();
     }
 
     private static long CurrentStartTime() =>
@@ -193,6 +219,7 @@ public static class RelicStatStore
         _runKey = 0;
         _stats = new();
         _dirty = false;
+        _historyKey = 0; // the run's file may have changed; re-read it next time
     }
 
     // The run is over (win or loss): write its final stats so they're kept with the other runs.

@@ -11,8 +11,6 @@ namespace DeathCheatasStatsMod.DeathCheatasStatsModCode;
 [HarmonyPatch]
 public static class RelicActivationTracker
 {
-    public static int GetCount(RelicModel relic) => RelicStatStore.Get(relic, RelicStatStore.Activations);
-
     // Flash() forwards to Flash(IEnumerable<Creature>), so patching this overload catches every activation.
     [HarmonyPatch(typeof(RelicModel), nameof(RelicModel.Flash), typeof(IEnumerable<Creature>))]
     [HarmonyPostfix]
