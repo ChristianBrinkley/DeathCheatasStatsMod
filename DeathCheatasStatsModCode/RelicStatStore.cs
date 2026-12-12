@@ -1,0 +1,205 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Modding;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Runs;
+
+namespace DeathCheatasStatsMod.DeathCheatasStatsModCode;
+
+/// <summary>
+/// Holds every relic's stats for the current run and saves them to the mod's own storage folder
+/// (ModStorage), one file per run. Files are never deleted, so every run's stats are kept, like the
+/// game's own run history. Nothing goes into the game's run save, so the mod doesn't change
+/// any data the game sends to other players and can be marked "affects_gameplay": false.
+/// </summary>
+/// <remarks>
+/// A run is identified by its start time, which is part of the game's save and is shared by every
+/// player in a multiplayer run. A relic is identified by its owner's NetId, its id, and how many
+/// earlier relics of the same id that player has, so duplicates get separate stats.
+/// </remarks>
+[HarmonyPatch]
+public static class RelicStatStore
+{
+    /// <summary>Stat key used for the activation count.</summary>
+    public const string Activations = "Activations";
+
+    private const string FilePrefix = "run_";
+    private const string FileSuffix = ".txt";
+
+    private static readonly FieldInfo? StartTimeField = AccessTools.Field(typeof(RunManager), "_startTime");
+
+    private static ModStorage? _storage;
+    private static bool _storageFailed;
+
+    private static long _runKey; // 0 = no run loaded
+    private static Dictionary<string, Dictionary<string, int>> _stats = new();
+    private static bool _dirty;
+
+    public static void Initialize()
+    {
+        if (StartTimeField == null)
+            MainFile.Logger.Error("Relic stats: RunManager._startTime not found; stats can't be tracked.");
+    }
+
+    /// <summary>A copy of the relic's stats (empty if it has none yet).</summary>
+    public static Dictionary<string, int> Get(RelicModel relic)
+    {
+        var key = RelicKey(relic);
+        if (key == null || !EnsureRun()) return new Dictionary<string, int>();
+        return _stats.TryGetValue(key, out var s) ? new Dictionary<string, int>(s) : new Dictionary<string, int>();
+    }
+
+    public static int Get(RelicModel relic, string stat) =>
+        Get(relic).TryGetValue(stat, out var v) ? v : 0;
+
+    public static void Add(RelicModel relic, string stat, int amount)
+    {
+        if (amount == 0) return;
+        var key = RelicKey(relic);
+        if (key == null || !EnsureRun()) return;
+        if (!_stats.TryGetValue(key, out var s)) _stats[key] = s = new Dictionary<string, int>();
+        s[stat] = (s.TryGetValue(stat, out var old) ? old : 0) + amount;
+        _dirty = true;
+    }
+
+    private static string? RelicKey(RelicModel relic)
+    {
+        if (!relic.IsMutable || !RunManager.Instance.IsInProgress) return null;
+        var owner = relic.Owner;
+        if (owner == null) return null;
+
+        // Number of earlier relics with the same id, so two copies of one relic are tracked apart.
+        var copy = 0;
+        foreach (var r in owner.Relics)
+        {
+            if (ReferenceEquals(r, relic)) break;
+            if (r.Id.Equals(relic.Id)) copy++;
+        }
+        return $"{owner.NetId}/{relic.Id.Category}/{relic.Id.Entry}/{copy}";
+    }
+
+    private static long CurrentStartTime() =>
+        RunManager.Instance.IsInProgress ? RawStartTime() : 0;
+
+    private static long RawStartTime() =>
+        StartTimeField?.GetValue(RunManager.Instance) is long t ? t : 0;
+
+    /// <summary>Makes sure the stats for the current run are loaded. False if no run is identifiable.</summary>
+    private static bool EnsureRun()
+    {
+        var key = CurrentStartTime();
+        if (key == 0) return false;
+        if (key == _runKey) return true;
+
+        Save();
+        _runKey = key;
+        _stats = Load(key);
+        _dirty = false;
+        return true;
+    }
+
+    private static ModStorage? Storage()
+    {
+        if (_storage != null || _storageFailed) return _storage;
+        try
+        {
+            _storage = ModStorage.For(MainFile.ModId);
+        }
+        catch (Exception e)
+        {
+            MainFile.Logger.Error($"Relic stats: mod storage unavailable, stats won't be saved: {e}");
+        }
+        _storageFailed = _storage == null;
+        return _storage;
+    }
+
+    private static string FileName(long runKey) => FilePrefix + runKey.ToString(CultureInfo.InvariantCulture) + FileSuffix;
+
+    // File format: one relic per line, "relicKey<TAB>stat=value;stat=value".
+    private static Dictionary<string, Dictionary<string, int>> Load(long runKey)
+    {
+        var result = new Dictionary<string, Dictionary<string, int>>();
+        try
+        {
+            var storage = Storage();
+            var name = FileName(runKey);
+            if (storage == null || !storage.Exists(name)) return result;
+            var text = storage.ReadText(name) ?? "";
+            foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var tab = line.IndexOf('\t');
+                if (tab <= 0) continue;
+                var stats = new Dictionary<string, int>();
+                foreach (var part in line[(tab + 1)..].Split(';', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var eq = part.LastIndexOf('=');
+                    if (eq > 0 && int.TryParse(part[(eq + 1)..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v))
+                        stats[part[..eq]] = v;
+                }
+                result[line[..tab]] = stats;
+            }
+        }
+        catch (Exception e)
+        {
+            MainFile.Logger.Error($"Relic stats: failed to load stats for run {runKey}: {e}");
+        }
+        return result;
+    }
+
+    private static void Save()
+    {
+        if (!_dirty || _runKey == 0) return;
+        try
+        {
+            var storage = Storage();
+            if (storage == null) return;
+            var sb = new StringBuilder();
+            foreach (var (relic, stats) in _stats)
+            {
+                sb.Append(relic).Append('\t');
+                sb.Append(string.Join(";", stats.Select(kv => $"{kv.Key}={kv.Value.ToString(CultureInfo.InvariantCulture)}")));
+                sb.Append('\n');
+            }
+            var name = FileName(_runKey);
+            if (!storage.WriteText(name, sb.ToString()))
+            {
+                MainFile.Logger.Warn($"Relic stats: couldn't write {name}.");
+                return;
+            }
+            _dirty = false;
+        }
+        catch (Exception e)
+        {
+            MainFile.Logger.Error($"Relic stats: failed to save stats: {e}");
+        }
+    }
+
+    // Save our file whenever the game saves the run.
+    [HarmonyPatch(typeof(RunManager), nameof(RunManager.ToSave))]
+    [HarmonyPostfix]
+    private static void AfterGameSave()
+    {
+        if (_runKey != 0 && _runKey == CurrentStartTime()) Save();
+    }
+
+    // Leaving the run (save & quit, disconnect): save, then forget it so the next run starts clean.
+    [HarmonyPatch(typeof(RunManager), nameof(RunManager.CleanUp))]
+    [HarmonyPrefix]
+    private static void BeforeCleanUp()
+    {
+        Save();
+        _runKey = 0;
+        _stats = new();
+        _dirty = false;
+    }
+
+    // The run is over (win or loss): write its final stats so they're kept with the other runs.
+    [HarmonyPatch(typeof(RunManager), nameof(RunManager.OnEnded))]
+    [HarmonyPostfix]
+    private static void AfterRunEnded()
+    {
+        if (_runKey != 0 && _runKey == RawStartTime()) Save();
+    }
+}
