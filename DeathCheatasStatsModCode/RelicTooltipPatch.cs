@@ -21,9 +21,12 @@ public static class RelicTooltipPatch
     /// <summary>The text shown in the extra box for the hovered relic.</summary>
     private static string GetExtraText(RelicModel relic, IReadOnlyDictionary<string, int> stats)
     {
-        var lines = RelicStats.GetLines(relic, stats);
-        var count = stats.TryGetValue(RelicStatStore.Activations, out var c) ? c : 0;
-        lines.Add($"Activated {count} {(count == 1 ? "time" : "times")} this run.");
+        var lines = StatsConfig.ShowRelicStats ? RelicStats.GetLines(relic, stats) : new List<string>();
+        if (StatsConfig.ShowActivationCount)
+        {
+            var count = stats.TryGetValue(RelicStatStore.Activations, out var c) ? c : 0;
+            lines.Add($"Activated {count} {(count == 1 ? "time" : "times")} this run.");
+        }
         return string.Join("\n", lines);
     }
 
@@ -72,8 +75,11 @@ public static class RelicTooltipPatch
 
             // The relic's own description is always the first tip (RelicModel.HoverTips),
             // followed by keyword tips. Put ours directly under the description.
+            var text = GetExtraText(relic, stats);
+            if (text.Length == 0) return; // both options turned off in the mod config, or nothing to show
+
             var tips = __1.ToList();
-            tips.Insert(Math.Min(1, tips.Count), MakeTip(relic, stats));
+            tips.Insert(Math.Min(1, tips.Count), MakeTip(relic, text));
             __1 = tips;
         }
         catch (Exception e)
@@ -102,9 +108,9 @@ public static class RelicTooltipPatch
         return tips.FirstOrDefault()?.CanonicalModel as RelicModel;
     }
 
-    private static IHoverTip MakeTip(RelicModel relic, IReadOnlyDictionary<string, int> stats)
+    private static IHoverTip MakeTip(RelicModel relic, string text)
     {
-        object tip = new HoverTip(relic.Title, GetExtraText(relic, stats));
+        object tip = new HoverTip(relic.Title, text);
         if (TitleField != null)
             TitleField.SetValue(tip, ExtraTitle); // tip is boxed, so this edits our copy
         else

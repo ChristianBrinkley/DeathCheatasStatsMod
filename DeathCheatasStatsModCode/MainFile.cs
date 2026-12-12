@@ -21,6 +21,7 @@ public partial class MainFile : Node
         //Godot.Bridge.ScriptManagerBridge.LookupScriptsInAssembly(assembly);
      
         RelicStatStore.Initialize();
+        StatsConfig.Register();
 
         Harmony harmony = new(ModId);
 
