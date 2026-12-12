@@ -45,10 +45,8 @@ public static class RelicStats
 
     // ---------- Public API ----------
 
-    /// <summary>Display lines ("Block gained: 132") for every non-zero stat of the relic, in a stable order.</summary>
-    public static List<string> GetLines(RelicModel relic) => GetLines(relic, RelicStatStore.Get(relic));
-
-    /// <summary>Same as <see cref="GetLines(RelicModel)"/>, but for a given set of stats (e.g. from a past run).</summary>
+    /// <summary>Display lines ("Block gained: 132") for every non-zero stat in the given stats (from the current
+    /// run or a past one), in a stable order.</summary>
     public static List<string> GetLines(RelicModel relic, IReadOnlyDictionary<string, int> savedStats)
     {
         var stats = new Dictionary<string, int>(savedStats);

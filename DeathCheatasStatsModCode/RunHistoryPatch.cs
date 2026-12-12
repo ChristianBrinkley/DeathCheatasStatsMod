@@ -37,7 +37,7 @@ public static class RunHistoryPatch
 
     /// <summary>The saved stats of a relic shown on the Run History screen. False for any other relic,
     /// or if that run was played without the mod.</summary>
-    public static bool TryGetStats(RelicModel relic, out Dictionary<string, int> stats)
+    public static bool TryGetStats(RelicModel relic, out IReadOnlyDictionary<string, int> stats)
     {
         stats = null!;
         if (!Relics.TryGetValue(relic, out var info)) return false;

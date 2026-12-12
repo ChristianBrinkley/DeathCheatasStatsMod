@@ -45,16 +45,18 @@ public static class RelicStatStore
             MainFile.Logger.Error("Relic stats: RunManager._startTime not found; stats can't be tracked.");
     }
 
-    /// <summary>A copy of the relic's stats (empty if it has none yet).</summary>
-    public static Dictionary<string, int> Get(RelicModel relic)
+    private static readonly IReadOnlyDictionary<string, int> NoStats = new Dictionary<string, int>();
+
+    /// <summary>
+    /// The relic's stats (empty if it has none yet). This is a live view of the store, not a copy:
+    /// read it right away and don't keep it, since later activity changes it.
+    /// </summary>
+    public static IReadOnlyDictionary<string, int> Get(RelicModel relic)
     {
         var key = RelicKey(relic);
-        if (key == null || !EnsureRun()) return new Dictionary<string, int>();
-        return _stats.TryGetValue(key, out var s) ? new Dictionary<string, int>(s) : new Dictionary<string, int>();
+        if (key == null || !EnsureRun()) return NoStats;
+        return _stats.GetValueOrDefault(key) ?? NoStats;
     }
-
-    public static int Get(RelicModel relic, string stat) =>
-        Get(relic).TryGetValue(stat, out var v) ? v : 0;
 
     public static void Add(RelicModel relic, string stat, int amount)
     {
@@ -91,12 +93,13 @@ public static class RelicStatStore
     /// <summary>
     /// Stats of a relic from any saved run (for the Run History screen). Null if the run has no stats file,
     /// e.g. it was played without the mod; empty if the file exists but the relic never recorded anything.
+    /// Like <see cref="Get(RelicModel)"/>, this is a view of the store, not a copy.
     /// </summary>
-    public static Dictionary<string, int>? GetHistory(long startTime, string relicKey)
+    public static IReadOnlyDictionary<string, int>? GetHistory(long startTime, string relicKey)
     {
         if (startTime == 0) return null;
         if (startTime == _runKey) // the run currently loaded in memory (e.g. just ended)
-            return _stats.TryGetValue(relicKey, out var live) ? new Dictionary<string, int>(live) : new Dictionary<string, int>();
+            return _stats.GetValueOrDefault(relicKey) ?? NoStats;
 
         if (startTime != _historyKey)
         {
@@ -105,7 +108,7 @@ public static class RelicStatStore
             _historyStats = storage != null && storage.Exists(FileName(startTime)) ? Load(startTime) : null;
         }
         if (_historyStats == null) return null;
-        return _historyStats.TryGetValue(relicKey, out var s) ? new Dictionary<string, int>(s) : new Dictionary<string, int>();
+        return _historyStats.GetValueOrDefault(relicKey) ?? NoStats;
     }
 
     private static long CurrentStartTime() =>

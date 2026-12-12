@@ -58,6 +58,8 @@ public static class RelicTooltipPatch
     {
         try
         {
+            if (!StatsConfig.ShowRelicStats && !StatsConfig.ShowActivationCount) return; // both turned off in the mod config
+
             var relic = FindRelic(__0, __1);
             if (relic == null) return;
 
@@ -73,11 +75,11 @@ public static class RelicTooltipPatch
                 stats = RelicStatStore.Get(relic);
             }
 
+            var text = GetExtraText(relic, stats);
+            if (text.Length == 0) return;
+
             // The relic's own description is always the first tip (RelicModel.HoverTips),
             // followed by keyword tips. Put ours directly under the description.
-            var text = GetExtraText(relic, stats);
-            if (text.Length == 0) return; // both options turned off in the mod config, or nothing to show
-
             var tips = __1.ToList();
             tips.Insert(Math.Min(1, tips.Count), MakeTip(relic, text));
             __1 = tips;
