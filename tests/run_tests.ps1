@@ -74,7 +74,7 @@ if ($Sweep) {
     $gameArgs = @("--relicsweep", "--seed=$Seed", "--timescale=$TimeScale", "--snapshot=`"$newSnapshot`"", "--coverage=`"$coverage`"")
     if ($Relics) { $gameArgs += "--relics=$Relics" }
     Write-Host "Running the relic sweep (watch progress in the game log: [Sweep] lines)..."
-    try { $code = Start-Game $gameArgs 240 }
+    try { $code = Start-Game $gameArgs 120 } # the full sweep takes about 45 minutes
     finally { Remove-Item -Recurse -Force $harnessDir -ErrorAction SilentlyContinue }
 
     if ($null -eq $code) { throw "The sweep timed out." }

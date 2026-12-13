@@ -44,6 +44,10 @@ public static class RelicSweep
     private const int FightSeed = 1;
     private const int Turns = 6;
     private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan RunStartTimeout = TimeSpan.FromSeconds(60);
+
+    // This many failures in a row means the game itself is stuck: stop and write what was recorded so far.
+    private const int MaxFailuresInARow = 5;
 
     // Cards added to the hand on turn 1, so the fight has Attacks, Skills, a Power, exhaust, HP loss and draw.
     private static readonly string[] SetupCards =
@@ -91,9 +95,18 @@ public static class RelicSweep
             var errors = new List<string>();
             var warnings = new List<string>();
 
+            var failuresInARow = 0;
             for (var i = 0; i < relicIds.Count; i++)
             {
                 var id = relicIds[i];
+                if (failuresInARow >= MaxFailuresInARow)
+                {
+                    var notRun = relicIds.Skip(i).ToList();
+                    Log($"Stopping: {failuresInARow} relics failed in a row. {notRun.Count} relics not swept.");
+                    foreach (var skipped in notRun) snapshot[skipped] = "NOT RUN (sweep stopped)";
+                    failed.Add($"Sweep stopped after {failuresInARow} failures in a row; not swept: {string.Join(", ", notRun)}");
+                    break;
+                }
                 Log($"[{i + 1}/{relicIds.Count}] {id}");
                 ModErrors.Clear();
                 ModWarnings.Clear();
@@ -104,12 +117,14 @@ public static class RelicSweep
                         ? "(nothing recorded)"
                         : string.Join(";", stats.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}={kv.Value}"));
                     if (stats.Count == 0) neverTriggered.Add(id);
+                    failuresInARow = 0;
                 }
                 catch (Exception e)
                 {
                     var reason = e.Message.Split('\n')[0];
                     snapshot[id] = "FAILED: " + reason;
                     failed.Add($"{id}: {reason}");
+                    failuresInARow++;
                     Log($"  failed: {reason}");
                 }
                 errors.AddRange(ModErrors.Select(m => $"{id}: {m}"));
@@ -186,10 +201,12 @@ public static class RelicSweep
 
     private static async Task<Player> NewRun(string seed)
     {
-        if (RunManager.Instance.IsInProgress) await NGame.Instance!.ReturnToMainMenu();
+        // Time limits, so a stalled run start fails this relic instead of hanging the sweep.
+        if (RunManager.Instance.IsInProgress)
+            await NGame.Instance!.ReturnToMainMenu().WaitAsync(RunStartTimeout);
         var player = Player.CreateForNewRun<Ironclad>(new UnlockState(SaveManager.Instance.Progress), 1uL);
         var runState = await NGame.Instance!.StartNewSingleplayerRun(player, shouldSave: false, ActModel.GetDefaultList(),
-            Array.Empty<ModifierModel>(), seed, GameMode.Standard, isCustomGame: false);
+            Array.Empty<ModifierModel>(), seed, GameMode.Standard, isCustomGame: false).WaitAsync(RunStartTimeout);
         await Until(() => runState.CurrentRoom != null && runState.CurrentRoom.RoomType != RoomType.Unassigned, "the run did not start");
         return LocalContext.GetMe(runState) ?? throw new InvalidOperationException("no local player");
     }
