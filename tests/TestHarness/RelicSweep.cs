@@ -51,6 +51,13 @@ public static class RelicSweep
     private const int MaxFailuresInARow = 5;
 
     // Cards added to the hand on turn 1, so the fight has Attacks, Skills, a Power, exhaust, HP loss and draw.
+    // Extra console commands for relics whose trigger the standard fight never creates. Run on turn 1 after the
+    // setup cards, then the hand is played. Add entries as coverage grows.
+    private static readonly Dictionary<string, string[]> RelicSetup = new()
+    {
+        ["HELICAL_DART"] = ["card SHIV Hand", "card SHIV Hand"], // triggers on playing a Shiv
+    };
+
     private static readonly string[] SetupCards =
         ["INFLAME", "BASH", "POMMEL_STRIKE", "SHRUG_IT_OFF", "TRUE_GRIT", "BURNING_PACT", "OFFERING", "ANGER"];
 
@@ -84,9 +91,6 @@ public static class RelicSweep
             await NGame.Instance!.GameStartupComplete;
             Preflight();
             var console = new DevConsoleType(shouldAllowDebugCommands: true);
-            // Answers card choices made during combat (e.g. "exhaust a card"), which would otherwise wait for a click.
-            // Seeded, so the same choices are made every run.
-            using var selector = CardSelectorStack.SetTestSelector(new AutoSlayCardSelector(new Rng(1)));
             var seed = CommandLineHelper.GetValue("seed") ?? "1";
             var snapshotPath = CommandLineHelper.GetValue("snapshot") ?? "relics.snapshot.txt";
             var coveragePath = CommandLineHelper.GetValue("coverage") ?? "relics.coverage.txt";
@@ -179,6 +183,9 @@ public static class RelicSweep
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var player = await NewRun(seed);
+        // Answers card choices made during combat (e.g. "exhaust a card"), which would otherwise wait for a click.
+        // A fresh seeded selector per relic, so earlier relics' choices don't change this relic's.
+        using var selector = CardSelectorStack.SetTestSelector(new AutoSlayCardSelector(new Rng(1)));
         var runMs = clock.ElapsedMilliseconds;
         await Run(console, player, $"relic add {relicId}");
         await HandleScreens(); // relics that open a card/relic choice when obtained
@@ -191,7 +198,7 @@ public static class RelicSweep
         Godot.Engine.TimeScale = CombatTimeScale;
         try
         {
-            await PlayBusyCombat(console, player);
+            await PlayBusyCombat(console, player, relicId);
         }
         finally
         {
@@ -200,7 +207,10 @@ public static class RelicSweep
         Log($"  timing: new run {runMs} ms, relic and fight setup {setupMs - runMs} ms, combat {clock.ElapsedMilliseconds - setupMs} ms");
 
         // Copy now: the next run clears the store.
-        return RelicStatStore.Get(relic).ToDictionary(kv => kv.Key, kv => kv.Value);
+        var stats = RelicStatStore.Get(relic);
+        // What the tooltip would show for these stats (stats lines only; the activation line is added by the tooltip).
+        foreach (var line in RelicStats.GetLines(relic, stats)) Log($"  tooltip: {line}");
+        return stats.ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
     private static async Task<Player> NewRun(string seed)
@@ -220,7 +230,7 @@ public static class RelicSweep
     /// card plays of every type, exhaust, HP loss and dropping below half HP, a potion, debuffs on the player,
     /// enemies dying one at a time, and turns ending.
     /// </summary>
-    private static async Task PlayBusyCombat(DevConsoleType console, Player player)
+    private static async Task PlayBusyCombat(DevConsoleType console, Player player, string relicId)
     {
         await Until(() => IsPlayableTurnAfter(player, 0), "combat did not start");
         var lastTurn = 0;
@@ -263,6 +273,8 @@ public static class RelicSweep
                 var half = (SetupCards.Length + 1) / 2;
                 foreach (var card in turn == 1 ? SetupCards.Take(half) : SetupCards.Skip(half))
                     await TryRun(console, player, $"card {card} Hand");
+                if (turn == 1 && RelicSetup.TryGetValue(relicId, out var extra))
+                    foreach (var command in extra) await TryRun(console, player, command);
                 await TryRun(console, player, "energy 10");
                 await PlayHand(player, turn);
                 if (!CombatManager.Instance.IsInProgress) break;
