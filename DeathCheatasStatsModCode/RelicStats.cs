@@ -26,7 +26,8 @@ namespace DeathCheatasStatsMod.DeathCheatasStatsModCode;
 public static class RelicStats
 {
     // Stat keys. Power and orb stats are "PG:<id>" (power gained by the owner), "PA:<id>" (power applied to
-    // others) and "O:<id>" (orb channeled), where <id> is "<category>/<entry>" of the model's ModelId.
+    // others), "PT:<id>" (power gained by the owner for one turn, e.g. Reptile Trinket's Strength) and
+    // "O:<id>" (orb channeled), where <id> is "<category>/<entry>" of the model's ModelId.
     private const string Block = "Block", Damage = "Damage", Heal = "Heal", Draw = "Draw", Energy = "Energy",
         Gold = "Gold", MaxHp = "MaxHp", Stars = "Stars",
         ExtraBlock = "Block+", ExtraDamage = "Damage+", ExtraDraw = "Draw+", ExtraEnergy = "Energy+",
@@ -65,6 +66,7 @@ public static class RelicStats
         {
             if (key.StartsWith("PG:")) lines.Add($"{ModelName<PowerModel>(key[3..])} gained: {v}");
             else if (key.StartsWith("PA:")) lines.Add($"{ModelName<PowerModel>(key[3..])} applied: {v}");
+            else if (key.StartsWith("PT:")) lines.Add($"Temporary {ModelName<PowerModel>(key[3..])} gained: {v}");
             else if (key.StartsWith("O:")) lines.Add($"{ModelName<OrbModel>(key[2..])} channeled: {v}");
         }
 
@@ -216,6 +218,35 @@ public static class RelicStats
     }
 
     private static readonly Dictionary<Type, PowerModel?> PowersByType = new();
+    private static Dictionary<Type, HashSet<string>>? _temporaryPowersByRelic;
+
+    /// <summary>The powers (as id keys) a relic type gives for one turn, through the game's temporary power
+    /// helpers (ReptileTrinketPower gives Strength, HelicalDartPower gives Dexterity).</summary>
+    private static HashSet<string> TemporaryPowers(Type relicType)
+    {
+        if (_temporaryPowersByRelic == null)
+        {
+            var map = new Dictionary<Type, HashSet<string>>();
+            foreach (var power in ModelDb.AllPowers)
+            {
+                if (power is not ITemporaryPower temp || power.Type != PowerType.Buff) continue;
+                try
+                {
+                    if (temp.OriginModel is not RelicModel origin) continue;
+                    if (!map.TryGetValue(origin.GetType(), out var set)) map[origin.GetType()] = set = new HashSet<string>();
+                    set.Add(IdKey(temp.InternallyAppliedPower));
+                }
+                catch (Exception)
+                {
+                    // A helper whose origin can't be resolved (test mocks) just isn't mapped.
+                }
+            }
+            _temporaryPowersByRelic = map;
+        }
+        return _temporaryPowersByRelic.TryGetValue(relicType, out var powers) ? powers : NoPowers;
+    }
+
+    private static readonly HashSet<string> NoPowers = new();
 
     private static PowerModel? CanonicalPower(Type powerType)
     {
@@ -261,8 +292,11 @@ public static class RelicStats
                             && calls.Contains("PowerCmd.Apply")
                             && CanonicalPower(varType.GetGenericArguments()[0]) is { } power)
                         {
-                            // Buffs go on the relic's owner, debuffs on enemies.
-                            keys.Add((power.Type == PowerType.Debuff ? "PA:" : "PG:") + IdKey(power));
+                            // Buffs go on the relic's owner, debuffs on enemies. A relic with a temporary
+                            // version of the power (Reptile Trinket's Strength) gives it for one turn.
+                            var powerKey = IdKey(power);
+                            keys.Add(TemporaryPowers(type).Contains(powerKey) ? "PT:" + powerKey
+                                : (power.Type == PowerType.Debuff ? "PA:" : "PG:") + powerKey);
                         }
                         break;
                 }
@@ -361,9 +395,22 @@ public static class RelicStats
 
     private static void OnPowerAmountChanged(PowerModel power, decimal amount) => Safe(() =>
     {
-        if (Active() is not { } relic) return;
-        var prefix = power.Owner == relic.Owner.Creature ? "PG:" : "PA:";
-        Add(relic, prefix + IdKey(power), amount);
+        // Only increases count: the stats are "gained"/"applied" totals. Red Skull takes its Strength back by
+        // applying a negative amount, which would otherwise cancel out what it gave.
+        if (amount <= 0 || Active() is not { } relic) return;
+        var mine = power.Owner == relic.Owner.Creature;
+        if (mine && power is ITemporaryPower temp && power.Type == PowerType.Buff)
+        {
+            // A temporary buff (Reptile Trinket, Helical Dart) is a helper power that applies the real power
+            // itself. Count it once, as temporary. When the helper is first applied (its whole amount is this
+            // change), it applied the real power while this relic was active, so that was credited too: take
+            // it back. When it stacks, the helper applies the rest from its own hook, which isn't credited.
+            var real = IdKey(temp.InternallyAppliedPower);
+            Add(relic, "PT:" + real, amount);
+            if (power.Amount == amount) Add(relic, "PG:" + real, -amount);
+            return;
+        }
+        Add(relic, (mine ? "PG:" : "PA:") + IdKey(power), amount);
     });
 
     private static void OnOrbChanneled(OrbModel orb) => Safe(() =>

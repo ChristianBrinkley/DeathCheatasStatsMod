@@ -64,7 +64,10 @@ public static class RelicStatStore
         var key = RelicKey(relic);
         if (key == null || !EnsureRun()) return;
         if (!_stats.TryGetValue(key, out var s)) _stats[key] = s = new Dictionary<string, int>();
-        s[stat] = (s.TryGetValue(stat, out var old) ? old : 0) + amount;
+        var total = (s.TryGetValue(stat, out var old) ? old : 0) + amount;
+        // A stat that cancels out (see RelicStats.OnPowerAmountChanged) is dropped rather than kept as 0.
+        if (total == 0) s.Remove(stat);
+        else s[stat] = total;
         _dirty = true;
     }
 
