@@ -1,5 +1,8 @@
 using Godot;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Audio.Debug;
 using MegaCrit.Sts2.Core.AutoSlay.Scenarios;
+using MegaCrit.Sts2.Core.Nodes.Audio;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Nodes;
@@ -18,15 +21,16 @@ public static class ScenarioLauncher
 
     public static void Initialize()
     {
-        if (!CommandLineHelper.HasArg("scenario"))
+        if (!CommandLineHelper.HasArg("scenario") && !RelicSweep.IsRequested)
         {
-            Logger.Info("No --scenario argument; the test harness does nothing.");
+            Logger.Info("No --scenario or --relicsweep argument; the test harness does nothing.");
             return;
         }
+        new Harmony("DeathCheatasStatsModTests").PatchAll(typeof(ScenarioLauncher).Assembly);
         StartWhenGameExists();
     }
 
-    // The runner waits on NGame.Instance.GameStartupComplete, so NGame must exist before it starts.
+    // Both runners wait on NGame.Instance.GameStartupComplete, so NGame must exist before they start.
     private static void StartWhenGameExists()
     {
         if (NGame.Instance == null)
@@ -34,7 +38,33 @@ public static class ScenarioLauncher
             Callable.From(StartWhenGameExists).CallDeferred();
             return;
         }
+        TaskHelper.RunSafely(MuteAudio());
+        if (RelicSweep.IsRequested)
+        {
+            Logger.Info("Starting the relic sweep");
+            RelicSweep.Start();
+            return;
+        }
         Logger.Info($"Starting scenario {CommandLineHelper.GetValue("scenario")}");
         ScenarioRunner.StartFromCommandLine();
+    }
+
+    /// <summary>
+    /// Silences the game for the test session. Only the live volume is set, not the saved settings, so the
+    /// player's volume is unchanged the next time the game starts normally.
+    /// </summary>
+    private static async Task MuteAudio()
+    {
+        // Game startup applies the saved volumes partway through, so mute again once startup is done.
+        SetVolumeToZero();
+        await NGame.Instance!.GameStartupComplete;
+        SetVolumeToZero();
+        Logger.Info("Audio muted for the test session.");
+    }
+
+    private static void SetVolumeToZero()
+    {
+        NAudioManager.Instance?.SetMasterVol(0f);
+        NDebugAudioManager.Instance?.SetMasterAudioVolume(0f);
     }
 }
