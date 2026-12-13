@@ -4,6 +4,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.AutoSlay;
 using MegaCrit.Sts2.Core.AutoSlay.Handlers;
 using MegaCrit.Sts2.Core.AutoSlay.Helpers;
+using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Context;
@@ -83,6 +84,9 @@ public static class RelicSweep
             await NGame.Instance!.GameStartupComplete;
             Preflight();
             var console = new DevConsoleType(shouldAllowDebugCommands: true);
+            // Answers card choices made during combat (e.g. "exhaust a card"), which would otherwise wait for a click.
+            // Seeded, so the same choices are made every run.
+            using var selector = CardSelectorStack.SetTestSelector(new AutoSlayCardSelector(new Rng(1)));
             var seed = CommandLineHelper.GetValue("seed") ?? "1";
             var snapshotPath = CommandLineHelper.GetValue("snapshot") ?? "relics.snapshot.txt";
             var coveragePath = CommandLineHelper.GetValue("coverage") ?? "relics.coverage.txt";
@@ -289,7 +293,7 @@ public static class RelicSweep
             Creature? target = card.TargetType == TargetType.AnyEnemy
                 ? card.CombatState?.HittableEnemies.FirstOrDefault()
                 : null;
-            await CardCmd.AutoPlay(new BlockingPlayerChoiceContext(), card, target);
+            await CardCmd.AutoPlay(new BlockingPlayerChoiceContext(), card, target).WaitAsync(StepTimeout);
             await Task.Delay(50);
             if (!CombatManager.Instance.IsInProgress) return;
         }
