@@ -1,0 +1,318 @@
+# Relic sweep snapshot: Ironclad, run seed 1, KNIGHTS_ELITE (fight seed 1), 6 turns.
+# Regenerate with: tests/run_tests.ps1 -Sweep -UpdateSnapshot
+AKABEKO	Activations=1;PG:POWER/VIGOR_POWER=8
+ALCHEMICAL_COFFER	(nothing recorded)
+AMETHYST_AUBERGINE	Activations=1
+ANCHOR	Activations=1;Block=10
+ARCANE_SCROLL	(nothing recorded)
+ARCHAIC_TOOTH	(nothing recorded)
+ART_OF_WAR	(nothing recorded)
+ASTROLABE	(nothing recorded)
+BAG_OF_MARBLES	Activations=1;PA:POWER/VULNERABLE_POWER=3
+BAG_OF_PREPARATION	Activations=1;Draw+=2
+BATH_ROBES	(nothing recorded)
+BATH_TOWEL	Activations=1;Heal=8
+BEATING_REMNANT	Activations=3;Prevented=41
+BEAUTIFUL_BRACELET	(nothing recorded)
+BELLOWS	Activations=1
+BELT_BUCKLE	Activations=3;PG:POWER/DEXTERITY_POWER=2
+BIG_HAT	(nothing recorded)
+BIG_MUSHROOM	MaxHp=20
+BIIIG_HUG	Activations=4
+BING_BONG	(nothing recorded)
+BIZARRE_LAMP	Activations=1
+BLACK_BLOOD	Activations=1;Heal=12
+BLACK_STAR	(nothing recorded)
+BLESSED_ANTLER	Activations=1;MaxEnergy=6
+BLOOD_SOAKED_ROSE	MaxEnergy=6
+BLOOD_VIAL	Heal=2
+BONE_FLUTE	(nothing recorded)
+BONE_TEA	Activations=1
+BOOKMARK	(nothing recorded)
+BOOK_OF_FIVE_RINGS	(nothing recorded)
+BOOK_REPAIR_KNIFE	(nothing recorded)
+BOOMING_CONCH	Activations=1;Draw+=2;Energy=1
+BOUND_PHYLACTERY	MaxHp=2;PA:POWER/DIE_FOR_YOU_POWER=1
+BOWLER_HAT	(nothing recorded)
+BREAD	MaxEnergy=5
+BRILLIANT_SCARF	(nothing recorded)
+BRIMSTONE	Activations=5;PA:POWER/STRENGTH_POWER=10;PG:POWER/STRENGTH_POWER=10
+BRONZE_SCALES	Activations=1;PG:POWER/THORNS_POWER=3
+BURNING_BLOOD	Activations=1;Heal=6
+BURNING_STICKS	Activations=1
+BYRDINE	(nothing recorded)
+BYRDPIP	(nothing recorded)
+CALLING_BELL	(nothing recorded)
+CANDELABRA	Activations=1;Energy=2
+CAPTAINS_WHEEL	Activations=1;Block=18
+CAULDRON	(nothing recorded)
+CENTENNIAL_PUZZLE	Activations=1;Draw=3
+CHANDELIER	Activations=1;Energy=3
+CHARONS_ASHES	Activations=5;Damage=30
+CHEMICAL_X	(nothing recorded)
+CHOICES_PARADOX	Activations=1
+CHOSEN_CHEESE	Activations=1;MaxHp=1
+CIRCLET	(nothing recorded)
+CLAWS	(nothing recorded)
+CLOAK_CLASP	Activations=2;Block=2
+CONDUCTORS_BATON	(nothing recorded)
+CRACKED_CORE	O:ORB/LIGHTNING_ORB=1
+CROSSBOW	Activations=4
+CURSED_PEARL	Gold=333
+DARKSTONE_PERIAPT	(nothing recorded)
+DATA_DISK	Activations=1;PG:POWER/FOCUS_POWER=1
+DAUGHTER_OF_THE_WIND	Activations=23;Block=23
+DELICATE_FROND	Activations=1
+DEMON_TONGUE	Activations=1;Heal=45
+DEPRECATED_RELIC	(nothing recorded)
+DIAMOND_DIADEM	Activations=1;Block=20;PG:POWER/BLUR_POWER=1
+DINGY_RUG	(nothing recorded)
+DISTINGUISHED_CAPE	(nothing recorded)
+DIVINE_DESTINY	Stars=7
+DIVINE_RIGHT	Stars=3
+DOLLYS_MIRROR	(nothing recorded)
+DOWSING_ROD	(nothing recorded)
+DRAGON_FRUIT	(nothing recorded)
+DREAM_CATCHER	(nothing recorded)
+DRIFTWOOD	(nothing recorded)
+DUSTY_TOME	(nothing recorded)
+ECTOPLASM	MaxEnergy=6
+ELECTRIC_SHRYMP	(nothing recorded)
+EMBER_TEA	Activations=1;PG:POWER/STRENGTH_POWER=2
+EMOTION_CHIP	Activations=9
+EMPTY_CAGE	(nothing recorded)
+ETERNAL_FEATHER	(nothing recorded)
+EXERCISE_MAT	Activations=1;PG:POWER/STRETCH_POWER=6
+FAKE_ANCHOR	Activations=1;Block=4
+FAKE_BLOOD_VIAL	Heal=1
+FAKE_HAPPY_FLOWER	Activations=1;Energy=1
+FAKE_LEES_WAFFLE	(nothing recorded)
+FAKE_MANGO	MaxHp=3
+FAKE_MERCHANTS_RUG	(nothing recorded)
+FAKE_ORICHALCUM	(nothing recorded)
+FAKE_SNECKO_EYE	PG:POWER/CONFUSED_POWER=1
+FAKE_STRIKE_DUMMY	Activations=18;Damage+=18
+FAKE_VENERABLE_TEA_SET	(nothing recorded)
+FENCING_MANUAL	(nothing recorded)
+FERTILIZER	(nothing recorded)
+FESTIVE_POPPER	Activations=1;Damage=27
+FIDDLE	Activations=7;Draw+=12
+FISHING_ROD	(nothing recorded)
+FORGOTTEN_SOUL	Activations=5;Damage=5
+FRAGRANT_MUSHROOM	(nothing recorded)
+FRESNEL_LENS	Activations=1
+FROZEN_EGG	Activations=1
+FUNERARY_MASK	Activations=1
+FUR_COAT	(nothing recorded)
+GALACTIC_DUST	(nothing recorded)
+GAMBLING_CHIP	Draw=5
+GAME_PIECE	Activations=1;Draw=1
+GHOST_SEED	(nothing recorded)
+GIRYA	(nothing recorded)
+GLASS_EYE	(nothing recorded)
+GLITTER	Activations=1
+GNARLED_HAMMER	(nothing recorded)
+GOLDEN_COMPASS	(nothing recorded)
+GOLDEN_PEARL	Gold=150
+GOLD_PLATED_CABLES	(nothing recorded)
+GORGET	Activations=1;PG:POWER/PLATING_POWER=4
+GREMLIN_HORN	Activations=3;Draw=2;Energy=3
+HAND_DRILL	Activations=1;PA:POWER/VULNERABLE_POWER=2
+HAPPY_FLOWER	Activations=2;Energy=2
+HEFTY_TABLET	(nothing recorded)
+HELICAL_DART	(nothing recorded)
+HISTORY_COURSE	Activations=5;Damage=48;PA:POWER/VULNERABLE_POWER=2
+HORN_CLEAT	Activations=1;Block=14
+ICE_CREAM	(nothing recorded)
+INFUSED_CORE	Damage=18;O:ORB/LIGHTNING_ORB=3
+INTIMIDATING_HELMET	Activations=5;Block=20
+IRON_CLUB	Activations=12;Draw=12
+IVORY_TILE	(nothing recorded)
+JEWELED_MASK	(nothing recorded)
+JEWELRY_BOX	(nothing recorded)
+JOSS_PAPER	Activations=1;Draw=1
+JUZU_BRACELET	(nothing recorded)
+KALEIDOSCOPE	(nothing recorded)
+KIFUDA	(nothing recorded)
+KUNAI	Activations=6;PG:POWER/DEXTERITY_POWER=6
+KUSARIGAMA	Activations=6;Damage=36
+LANTERN	Activations=1;Energy=1
+LARGE_CAPSULE	(nothing recorded)
+LASTING_CANDY	(nothing recorded)
+LAVA_LAMP	(nothing recorded)
+LAVA_ROCK	(nothing recorded)
+LEAD_PAPERWEIGHT	(nothing recorded)
+LEAFY_POULTICE	(nothing recorded)
+LEES_WAFFLE	MaxHp=7
+LETTER_OPENER	Activations=5;Damage=45
+LIZARD_TAIL	(nothing recorded)
+LOOMING_FRUIT	MaxHp=31
+LORDS_PARASOL	(nothing recorded)
+LOST_COFFER	(nothing recorded)
+LOST_WISP	Activations=1;Damage=24
+LUCKY_FYSH	(nothing recorded)
+LUNAR_PASTRY	Stars=5
+MANGO	MaxHp=14
+MASSIVE_SCROLL	(nothing recorded)
+MAW_BANK	Activations=1;Gold=12
+MEAL_TICKET	(nothing recorded)
+MEAT_CLEAVER	(nothing recorded)
+MEAT_ON_THE_BONE	(nothing recorded)
+MEMBERSHIP_CARD	(nothing recorded)
+MERCURY_HOURGLASS	Activations=6;Damage=36
+METRONOME	(nothing recorded)
+MIGHTY_WINGS	(nothing recorded)
+MINIATURE_CANNON	(nothing recorded)
+MINIATURE_TENT	(nothing recorded)
+MINI_REGENT	(nothing recorded)
+MOLTEN_EGG	Activations=1
+MR_STRUGGLES	Activations=6;Damage=34
+MUMMIFIED_HAND	(nothing recorded)
+MUSIC_BOX	Activations=5
+MYSTIC_LIGHTER	(nothing recorded)
+NEOWS_BONES	(nothing recorded)
+NEOWS_SACRIFICE	(nothing recorded)
+NEOWS_TALISMAN	(nothing recorded)
+NEOWS_TORMENT	(nothing recorded)
+NEW_LEAF	(nothing recorded)
+NINJA_SCROLL	Activations=1
+NUNCHAKU	Activations=2;Energy=2
+NUTRITIOUS_OYSTER	MaxHp=11
+NUTRITIOUS_SOUP	(nothing recorded)
+OBSIDIAN_VICE	Activations=2;Damage=2
+OCARINA	Activations=1
+ODDLY_SMOOTH_STONE	Activations=1;PG:POWER/DEXTERITY_POWER=1
+OLD_COIN	Gold=300
+ORANGE_DOUGH	Activations=2
+ORICHALCUM	(nothing recorded)
+ORNAMENTAL_FAN	Activations=6;Block=24
+ORRERY	(nothing recorded)
+PAELS_BLOOD	Activations=5;Draw+=5
+PAELS_CLAW	(nothing recorded)
+PAELS_EYE	Activations=1
+PAELS_FLESH	Activations=1;MaxEnergy=4
+PAELS_GROWTH	(nothing recorded)
+PAELS_HORN	(nothing recorded)
+PAELS_LEGION	Activations=3;Block+=16
+PAELS_TEARS	Activations=5;Energy=10
+PAELS_TOOTH	Activations=1
+PAELS_WING	(nothing recorded)
+PANDORAS_BOX	(nothing recorded)
+PANTOGRAPH	(nothing recorded)
+PAPER_KRANE	(nothing recorded)
+PAPER_PHROG	(nothing recorded)
+PARRYING_SHIELD	Damage=18
+PEAR	MaxHp=10
+PENDULUM	Activations=2;Draw+=2
+PEN_NIB	Activations=2;Damage+=19
+PERMAFROST	Activations=1;Block=7
+PETRIFIED_TOAD	Activations=1
+PHIAL_HOLSTER	(nothing recorded)
+PHILOSOPHERS_STONE	Activations=1;MaxEnergy=6;PA:POWER/STRENGTH_POWER=3
+PHYLACTERY_UNBOUND	MaxHp=8;PA:POWER/DIE_FOR_YOU_POWER=1
+PLANISPHERE	(nothing recorded)
+POCKETWATCH	(nothing recorded)
+POLLINOUS_CORE	Activations=1;Draw+=2
+POMANDER	(nothing recorded)
+POTION_BELT	(nothing recorded)
+POWER_CELL	Activations=1
+PRAYER_WHEEL	(nothing recorded)
+PRECARIOUS_SHEARS	(nothing recorded)
+PRECISE_SCISSORS	(nothing recorded)
+PRESERVED_FOG	(nothing recorded)
+PRISMATIC_GEM	MaxEnergy=6
+PUMPKIN_CANDLE	Activations=1;MaxEnergy=6
+PUNCH_DAGGER	(nothing recorded)
+RADIANT_PEARL	(nothing recorded)
+RAINBOW_RING	Activations=1;PG:POWER/DEXTERITY_POWER=1;PG:POWER/STRENGTH_POWER=1
+RAZOR_TOOTH	(nothing recorded)
+RED_MASK	Activations=1;PA:POWER/WEAK_POWER=3
+RED_SKULL	Activations=2;PG:POWER/STRENGTH_POWER=0
+REGALITE	(nothing recorded)
+REGAL_PILLOW	(nothing recorded)
+REPTILE_TRINKET	Activations=1;PG:POWER/REPTILE_TRINKET_POWER=3;PG:POWER/STRENGTH_POWER=3
+RINGING_TRIANGLE	Activations=1;PG:POWER/RETAIN_HAND_POWER=1
+RING_OF_THE_DRAKE	Activations=3;Draw+=6
+RING_OF_THE_SNAKE	Activations=1;Draw+=2
+RIPPLE_BASIN	(nothing recorded)
+ROYAL_POISON	Activations=1
+ROYAL_STAMP	(nothing recorded)
+RUINED_HELMET	Activations=1
+RUNIC_CAPACITOR	Activations=1
+RUNIC_PYRAMID	(nothing recorded)
+SAI	Activations=6;Block=42
+SAND_CASTLE	(nothing recorded)
+SCREAMING_FLAGON	Activations=3;Damage=120
+SCROLL_BOXES	(nothing recorded)
+SEAL_OF_GOLD	Activations=6;Energy=6
+SEA_GLASS	(nothing recorded)
+SELF_FORMING_CLAY	PG:POWER/SELF_FORMING_CLAY_POWER=15
+SERE_TALON	(nothing recorded)
+SHOVEL	(nothing recorded)
+SHURIKEN	Activations=6;PG:POWER/STRENGTH_POWER=6
+SIGNET_RING	Gold=888
+SILKEN_TRESS	Activations=1
+SILVER_CRUCIBLE	Activations=1
+SLING_OF_COURAGE	Activations=1;PG:POWER/STRENGTH_POWER=2
+SMALL_CAPSULE	(nothing recorded)
+SNECKO_EYE	Activations=6;Draw+=12;PG:POWER/CONFUSED_POWER=1
+SNECKO_SKULL	(nothing recorded)
+SONG_BOW	Activations=1;PG:POWER/AIM_POWER=6
+SOZU	MaxEnergy=6
+SPARKLING_ROUGE	Activations=1;PG:POWER/DEXTERITY_POWER=1;PG:POWER/STRENGTH_POWER=1
+SPIKED_GAUNTLETS	MaxEnergy=6
+STONE_CALENDAR	(nothing recorded)
+STONE_CRACKER	Activations=1
+STONE_HUMIDIFIER	(nothing recorded)
+STORYBOOK	(nothing recorded)
+STORYTELLER	Activations=6;PG:POWER/AIM_POWER=27
+STRAWBERRY	MaxHp=7
+STRIKE_DUMMY	Activations=18;Damage+=54
+STURDY_CLAMP	Activations=2
+SWORD_OF_JADE	PG:POWER/STRENGTH_POWER=3
+SWORD_OF_STONE	Activations=1
+SYMBIOTIC_VIRUS	O:ORB/DARK_ORB=1
+TANXS_WHISTLE	(nothing recorded)
+TEA_OF_DISCOURTESY	Activations=1
+THE_ABACUS	Activations=3;Block=18
+THE_BOOT	Activations=1;Damage+=2
+THE_COURIER	(nothing recorded)
+THROWING_AXE	Activations=1
+THUMBSCREW	(nothing recorded)
+TINGSHA	(nothing recorded)
+TINY_MAILBOX	(nothing recorded)
+TOASTY_MITTENS	Activations=6;PG:POWER/STRENGTH_POWER=6
+TOOLBOX	Activations=1
+TORMENTOUS_COLLAR	Activations=1;PA:POWER/WEAK_POWER=6
+TOUCH_OF_OROBAS	(nothing recorded)
+TOUGH_BANDAGES	(nothing recorded)
+TOXIC_EGG	Activations=1
+TOY_BOX	(nothing recorded)
+TRI_BOOMERANG	(nothing recorded)
+TUNGSTEN_ROD	Activations=5;Prevented=5
+TUNING_FORK	Activations=1;Block=7
+TWINE	(nothing recorded)
+TWISTED_FUNNEL	Activations=1;PA:POWER/POISON_POWER=12
+UNCEASING_TOP	Activations=29;Draw=29
+UNDYING_SIGIL	(nothing recorded)
+UNSETTLING_LAMP	Activations=1
+VAJRA	Activations=1;PG:POWER/STRENGTH_POWER=1
+VAMBRACE	Activations=1;Block+=5
+VELVET_CHOKER	MaxEnergy=6
+VENERABLE_TEA_SET	(nothing recorded)
+VERY_HOT_COCOA	Activations=1;Energy=4
+VEXING_PUZZLEBOX	Activations=1
+VITRUVIAN_MINION	(nothing recorded)
+WAR_HAMMER	Activations=1
+WAR_PAINT	(nothing recorded)
+WHETSTONE	(nothing recorded)
+WHISPERING_EARRING	Activations=1;Block=5;Damage=18;MaxEnergy=6
+WHITE_BEAST_STATUE	(nothing recorded)
+WHITE_STAR	(nothing recorded)
+WHITTLING_KNIFE	Activations=3;PG:POWER/AIM_POWER=15
+WINGED_BOOTS	(nothing recorded)
+WING_CHARM	Activations=1
+WONGOS_MYSTERY_TICKET	(nothing recorded)
+WONGO_CUSTOMER_APPRECIATION_BADGE	(nothing recorded)
+WUPPY	PA:POWER/WUPPYS_LOYALTY_POWER=1
+YUMMY_COOKIE	(nothing recorded)
