@@ -136,7 +136,13 @@ public static class RelicSweep
     {
         SaveManager.Instance.PrefsSave.FastMode = FastModeType.Instant;
         SaveManager.Instance.SetFtuesEnabled(enabled: false);
+        CombatTimeScale = double.TryParse(CommandLineHelper.GetValue("timescale"), out var t) ? t : 10.0;
+        Log($"Game clock speed in combat: {CombatTimeScale}x");
     }
+
+    // Instant mode skips most waits, but animations and enemy turns still run on the game clock. Only combat is
+    // sped up: starting a run at a high clock speed stalls the game's asset loading.
+    private static double CombatTimeScale = 1.0;
 
     private static List<string> SelectRelics()
     {
@@ -152,7 +158,9 @@ public static class RelicSweep
 
     private static async Task<Dictionary<string, int>> SweepOne(DevConsoleType console, string relicId, string seed)
     {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var player = await NewRun(seed);
+        var runMs = clock.ElapsedMilliseconds;
         await Run(console, player, $"relic add {relicId}");
         await HandleScreens(); // relics that open a card/relic choice when obtained
         var relic = player.Relics.LastOrDefault(r => r.Id.Entry == relicId)
@@ -160,7 +168,17 @@ public static class RelicSweep
 
         await Run(console, player, $"fight {Encounter} {FightSeed}");
         await HandleScreens();
-        await PlayBusyCombat(console, player);
+        var setupMs = clock.ElapsedMilliseconds;
+        Godot.Engine.TimeScale = CombatTimeScale;
+        try
+        {
+            await PlayBusyCombat(console, player);
+        }
+        finally
+        {
+            Godot.Engine.TimeScale = 1.0;
+        }
+        Log($"  timing: new run {runMs} ms, relic and fight setup {setupMs - runMs} ms, combat {clock.ElapsedMilliseconds - setupMs} ms");
 
         // Copy now: the next run clears the store.
         return RelicStatStore.Get(relic).ToDictionary(kv => kv.Key, kv => kv.Value);

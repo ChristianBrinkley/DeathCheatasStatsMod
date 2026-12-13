@@ -23,6 +23,7 @@ param(
     [switch]$UpdateSnapshot,
     [switch]$NoBuild,
     [switch]$Headless,
+    [double]$TimeScale = 10,
     [string]$Seed = "1",
     [ValidateSet("Normal", "Fast", "Instant")][string]$FastMode = "Instant"
 )
@@ -70,7 +71,7 @@ if ($Sweep) {
     $coverage = Join-Path $logDir "relics.coverage.txt"
     $committed = Join-Path $PSScriptRoot "snapshots/relics.txt"
     Remove-Item $newSnapshot, $coverage -ErrorAction SilentlyContinue
-    $gameArgs = @("--relicsweep", "--seed=$Seed", "--snapshot=`"$newSnapshot`"", "--coverage=`"$coverage`"")
+    $gameArgs = @("--relicsweep", "--seed=$Seed", "--timescale=$TimeScale", "--snapshot=`"$newSnapshot`"", "--coverage=`"$coverage`"")
     if ($Relics) { $gameArgs += "--relics=$Relics" }
     Write-Host "Running the relic sweep (watch progress in the game log: [Sweep] lines)..."
     try { $code = Start-Game $gameArgs 240 }
