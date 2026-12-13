@@ -101,7 +101,7 @@ if ($Sweep) {
     $coverage = Join-Path $logDir "relics.coverage.txt"
     $committed = Join-Path $PSScriptRoot "snapshots/relics.txt"
     $results = Join-Path $logDir "relics.results.json"
-    $report = Join-Path $logDir "relics.report.html"
+    $reportPath = Join-Path $logDir "relics.report.html"
     Remove-Item $newSnapshot, $coverage, $results -ErrorAction SilentlyContinue
     $gameArgs = @("--relicsweep", "--seed=$Seed", "--timescale=$TimeScale", "--snapshot=`"$newSnapshot`"",
         "--coverage=`"$coverage`"", "--results=`"$results`"")
@@ -117,7 +117,7 @@ if ($Sweep) {
     if ($failed) { Write-Host "The sweep reported failed relics or mod errors (exit code $code)." -ForegroundColor Red }
 
     # Compares with the committed snapshot as it was before this run (-UpdateSnapshot replaces it below).
-    if (Test-Path $results) { Write-Report $results $committed $report }
+    if (Test-Path $results) { Write-Report $results $committed $reportPath }
 
     if ($Relics) {
         Write-Host "Partial sweep: not compared with the committed snapshot."
