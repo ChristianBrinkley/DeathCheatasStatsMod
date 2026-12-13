@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using DeathCheatasStatsMod.DeathCheatasStatsModCode;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.AutoSlay;
@@ -62,6 +63,7 @@ public static class RelicSweep
         ["INFLAME", "BASH", "POMMEL_STRIKE", "SHRUG_IT_OFF", "TRUE_GRIT", "BURNING_PACT", "OFFERING", "ANGER"];
 
     private static readonly List<string> ModErrors = new();
+    private static readonly List<string> SkippedCommands = new();
     private static readonly List<string> ModWarnings = new();
 
     public static bool IsRequested => CommandLineHelper.HasArg("relicsweep");
@@ -94,6 +96,8 @@ public static class RelicSweep
             var seed = CommandLineHelper.GetValue("seed") ?? "1";
             var snapshotPath = CommandLineHelper.GetValue("snapshot") ?? "relics.snapshot.txt";
             var coveragePath = CommandLineHelper.GetValue("coverage") ?? "relics.coverage.txt";
+            var resultsPath = CommandLineHelper.GetValue("results") ?? "relics.results.json";
+            var results = new List<RelicResult>();
             var relicIds = SelectRelics();
             Log($"Sweeping {relicIds.Count} relics (run seed {seed}, {Encounter} with fight seed {FightSeed}).");
 
@@ -111,20 +115,33 @@ public static class RelicSweep
                 {
                     var notRun = relicIds.Skip(i).ToList();
                     Log($"Stopping: {failuresInARow} relics failed in a row. {notRun.Count} relics not swept.");
-                    foreach (var skipped in notRun) snapshot[skipped] = "NOT RUN (sweep stopped)";
+                    foreach (var skipped in notRun)
+                    {
+                        snapshot[skipped] = "NOT RUN (sweep stopped)";
+                        results.Add(NewResult(skipped, "not run"));
+                    }
                     failed.Add($"Sweep stopped after {failuresInARow} failures in a row; not swept: {string.Join(", ", notRun)}");
                     break;
                 }
                 Log($"[{i + 1}/{relicIds.Count}] {id}");
                 ModErrors.Clear();
                 ModWarnings.Clear();
+                SkippedCommands.Clear();
+                var result = NewResult(id, "recorded");
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
-                    var stats = await SweepOne(console, id, seed);
+                    var (stats, lines) = await SweepOne(console, id, seed);
                     snapshot[id] = stats.Count == 0
                         ? "(nothing recorded)"
                         : string.Join(";", stats.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}={kv.Value}"));
-                    if (stats.Count == 0) neverTriggered.Add(id);
+                    if (stats.Count == 0)
+                    {
+                        neverTriggered.Add(id);
+                        result.Status = "never triggered";
+                    }
+                    result.Activations = stats.TryGetValue(RelicStatStore.Activations, out var a) ? a : 0;
+                    result.Lines = lines;
                     failuresInARow = 0;
                 }
                 catch (Exception e)
@@ -134,13 +151,22 @@ public static class RelicSweep
                     failed.Add($"{id}: {reason}");
                     failuresInARow++;
                     Log($"  failed: {reason}");
+                    result.Status = "failed";
+                    result.Failure = reason;
                 }
+                result.Snapshot = snapshot[id];
+                result.Seconds = Math.Round(clock.Elapsed.TotalSeconds, 1);
+                result.Errors = ModErrors.ToList();
+                result.Warnings = ModWarnings.ToList();
+                result.Skipped = SkippedCommands.ToList();
+                results.Add(result);
                 errors.AddRange(ModErrors.Select(m => $"{id}: {m}"));
                 warnings.AddRange(ModWarnings.Select(m => $"{id}: {m}"));
             }
 
             WriteSnapshot(snapshotPath, seed, snapshot);
             WriteCoverage(coveragePath, relicIds.Count, neverTriggered, failed, errors, warnings);
+            WriteResults(resultsPath, seed, results);
             Log($"Done: {relicIds.Count - neverTriggered.Count - failed.Count} recorded stats, {neverTriggered.Count} never triggered, " +
                 $"{failed.Count} failed, {errors.Count} mod errors.");
             exitCode = failed.Count > 0 || errors.Count > 0 ? 1 : 0;
@@ -179,7 +205,7 @@ public static class RelicSweep
 
     // ---------- One relic ----------
 
-    private static async Task<Dictionary<string, int>> SweepOne(DevConsoleType console, string relicId, string seed)
+    private static async Task<(Dictionary<string, int> Stats, List<string> Lines)> SweepOne(DevConsoleType console, string relicId, string seed)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var player = await NewRun(seed);
@@ -209,8 +235,9 @@ public static class RelicSweep
         // Copy now: the next run clears the store.
         var stats = RelicStatStore.Get(relic);
         // What the tooltip would show for these stats (stats lines only; the activation line is added by the tooltip).
-        foreach (var line in RelicStats.GetLines(relic, stats)) Log($"  tooltip: {line}");
-        return stats.ToDictionary(kv => kv.Key, kv => kv.Value);
+        var lines = RelicStats.GetLines(relic, stats);
+        foreach (var line in lines) Log($"  tooltip: {line}");
+        return (stats.ToDictionary(kv => kv.Key, kv => kv.Value), lines);
     }
 
     private static async Task<Player> NewRun(string seed)
@@ -369,7 +396,9 @@ public static class RelicSweep
         }
         catch (Exception e)
         {
-            Log($"  skipped: {e.Message.Split('\n')[0]}");
+            var reason = e.Message.Split('\n')[0];
+            SkippedCommands.Add(reason);
+            Log($"  skipped: {reason}");
         }
     }
 
@@ -385,6 +414,54 @@ public static class RelicSweep
         sb.Append("# Regenerate with: tests/run_tests.ps1 -Sweep -UpdateSnapshot\n");
         foreach (var (id, stats) in snapshot) sb.Append(id).Append('\t').Append(stats).Append('\n');
         File.WriteAllText(path, sb.ToString());
+    }
+
+    // ---------- Results for the HTML report (tests/report_template.html) ----------
+
+    private sealed class RelicResult
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Rarity { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string Status { get; set; } = "";
+        public string Snapshot { get; set; } = "";
+        public int Activations { get; set; }
+        public List<string> Lines { get; set; } = new();
+        public string? Failure { get; set; }
+        public double Seconds { get; set; }
+        public List<string> Errors { get; set; } = new();
+        public List<string> Warnings { get; set; } = new();
+        public List<string> Skipped { get; set; } = new();
+    }
+
+    private static RelicResult NewResult(string id, string status)
+    {
+        var result = new RelicResult { Id = id, Name = id, Status = status };
+        var relic = ModelDb.AllRelics.FirstOrDefault(r => r.Id.Entry == id);
+        if (relic == null) return result;
+        try
+        {
+            result.Name = relic.Title.GetFormattedText();
+            result.Rarity = relic.Rarity.ToString();
+            result.Description = relic.DynamicDescription.GetFormattedText();
+        }
+        catch (Exception)
+        {
+            // Some text needs a relic in a run to format; the id is enough then.
+        }
+        return result;
+    }
+
+    private static void WriteResults(string path, string seed, List<RelicResult> results)
+    {
+        var data = new
+        {
+            Setup = $"Ironclad, run seed {seed}, {Encounter} (fight seed {FightSeed}), {Turns} turns, combat at {CombatTimeScale}x",
+            Finished = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+            Relics = results.OrderBy(r => r.Id, StringComparer.Ordinal),
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(data, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
     }
 
     private static void WriteCoverage(string path, int total, List<string> never, List<string> failed,

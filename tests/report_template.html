@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relic sweep report</title>
+<!-- Template: run_tests.ps1 -Sweep fills in the two data lines below and writes tests/logs/relics.report.html. -->
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --text: #1f1d1a; --muted: #6b665e; --border: #e2dfd8;
+    --tip-bg: #1c1a17; --tip-text: #f3efe6; --tip-muted: #b9b2a5;
+    --ok: #2f7d4f; --never: #8a6d1f; --fail: #b3362f; --changed: #2c5fa8; --chip: #ecebe6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151412; --panel: #1f1d1a; --text: #ece8df; --muted: #9c968a; --border: #34312c;
+      --tip-bg: #0e0d0b; --chip: #2a2824;
+      --ok: #6cc290; --never: #d9b65a; --fail: #f07a72; --changed: #7aa7ec;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--border); padding: 14px 24px 12px; }
+  h1 { margin: 0; font-size: 20px; font-weight: 650; }
+  .meta { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  input[type=search] { flex: 1 1 260px; max-width: 420px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font: inherit; }
+  .chip { border: 1px solid var(--border); background: var(--chip); color: var(--text); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip[aria-pressed=true] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .chip .n { opacity: .7; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  main { padding: 18px 24px 40px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .card.changed { box-shadow: inset 3px 0 0 var(--changed); }
+  .head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .name { font-weight: 650; font-size: 15px; }
+  .id { color: var(--muted); font: 11.5px ui-monospace, Consolas, monospace; }
+  .badges { display: flex; gap: 5px; flex-shrink: 0; }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .s-recorded { color: var(--ok); } .s-never { color: var(--never); } .s-failed, .s-notrun { color: var(--fail); } .s-changed { color: var(--changed); }
+  .rarity { color: var(--muted); }
+  .desc { color: var(--muted); font-size: 12.5px; margin: 6px 0 8px; }
+  .tip { background: var(--tip-bg); color: var(--tip-text); border-radius: 7px; padding: 8px 11px; font-size: 13px; }
+  .tip div { white-space: pre-wrap; }
+  .tip .act { color: var(--tip-muted); margin-top: 4px; font-style: italic; }
+  .tip.empty { color: var(--tip-muted); font-style: italic; }
+  .problem { color: var(--fail); font-size: 12.5px; margin-top: 8px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  code { font: 11.5px ui-monospace, Consolas, monospace; word-break: break-all; }
+  .was { color: var(--changed); }
+  .empty-state { grid-column: 1 / -1; color: var(--muted); text-align: center; padding: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Relic sweep report</h1>
+  <div class="meta" id="meta"></div>
+  <div class="controls">
+    <input type="search" id="q" placeholder="Search names, ids, tooltip lines, descriptions…" autofocus>
+    <div id="filters" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+  </div>
+</header>
+<main id="list"></main>
+<script>
+const DATA = /*SWEEP_DATA*/null;
+const BASELINE = /*BASELINE*/null; // id -> snapshot line from tests/snapshots/relics.txt, or null
+
+const relics = DATA.relics.map(r => {
+  const was = BASELINE ? BASELINE[r.id] : undefined;
+  return { ...r, was, changed: BASELINE != null && was !== r.snapshot,
+           hasProblems: r.errors.length + r.warnings.length > 0 };
+});
+
+const filters = [
+  ["all", "All", r => true],
+  ["recorded", "Recorded", r => r.status === "recorded"],
+  ["never", "Never triggered", r => r.status === "never triggered"],
+  ["failed", "Failed", r => r.status === "failed" || r.status === "not run"],
+  ["errors", "Mod errors", r => r.hasProblems],
+];
+if (BASELINE) filters.push(["changed", "Changed since snapshot", r => r.changed]);
+let active = BASELINE && relics.some(r => r.changed) ? "changed" : "all";
+
+const changedCount = relics.filter(r => r.changed).length;
+document.getElementById("meta").textContent =
+  `${DATA.setup} · finished ${DATA.finished} · ` +
+  (BASELINE ? `${changedCount} changed since the saved snapshot` : "no saved snapshot to compare with");
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const plain = s => (s || "")
+  .replace(/\[img\][^\[]*\[\/img\]/gi, m => /energy/i.test(m) ? "(energy)" : /star/i.test(m) ? "(star)" : "")
+  .replace(/\[\/?[a-z_]+(=[^\]]*)?\]/gi, "");
+
+function renderFilters() {
+  const box = document.getElementById("filters");
+  box.replaceChildren(...filters.map(([key, label, test]) => {
+    const b = el("button", "chip", label);
+    b.append(el("span", "n", relics.filter(test).length));
+    b.setAttribute("aria-pressed", key === active);
+    b.onclick = () => { active = key; renderFilters(); render(); };
+    return b;
+  }));
+}
+
+function card(r) {
+  const c = el("article", "card" + (r.changed ? " changed" : ""));
+  const head = el("div", "head");
+  const title = el("div");
+  title.append(el("div", "name", r.name), el("div", "id", r.id));
+  const badges = el("div", "badges");
+  if (r.rarity) badges.append(el("span", "badge rarity", r.rarity));
+  const statusClass = { "recorded": "s-recorded", "never triggered": "s-never", "failed": "s-failed", "not run": "s-notrun" }[r.status];
+  badges.append(el("span", "badge " + statusClass, r.status));
+  if (r.changed) badges.append(el("span", "badge s-changed", r.was === undefined ? "new" : "changed"));
+  head.append(title, badges);
+  c.append(head);
+
+  if (r.description) c.append(el("div", "desc", plain(r.description)));
+
+  const tip = el("div", "tip");
+  if (r.lines.length === 0 && r.status !== "failed") tip.classList.add("empty");
+  if (r.status === "failed" || r.status === "not run") tip.append(el("div", null, "(no result)"));
+  else if (r.lines.length === 0) tip.append(el("div", null, "No stat lines"));
+  for (const line of r.lines) tip.append(el("div", null, line));
+  if (r.status !== "failed" && r.status !== "not run")
+    tip.append(el("div", "act", `Activated ${r.activations} ${r.activations === 1 ? "time" : "times"} this run.`));
+  c.append(tip);
+
+  if (r.failure) c.append(el("div", "problem", "Failed: " + r.failure));
+  for (const e of r.errors) c.append(el("div", "problem", "Mod error: " + e));
+  for (const w of r.warnings) c.append(el("div", "problem", "Mod warning: " + w));
+  if (r.skipped.length) c.append(el("div", "note", "Skipped setup: " + r.skipped.join("; ")));
+
+  const d = el("details");
+  d.append(el("summary", null, `Snapshot line · ${r.seconds}s`));
+  const now = el("div"); now.append(el("code", null, r.snapshot)); d.append(now);
+  if (r.changed && r.was !== undefined) {
+    const w = el("div", "was"); w.append("was: ", el("code", null, r.was)); d.append(w);
+    d.open = true;
+  }
+  c.append(d);
+  return c;
+}
+
+function render() {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const test = filters.find(f => f[0] === active)[2];
+  const shown = relics.filter(r => test(r) && (!q ||
+    [r.name, r.id, r.description, r.snapshot, ...r.lines].some(s => plain(s).toLowerCase().includes(q))));
+  const list = document.getElementById("list");
+  list.replaceChildren(...(shown.length ? shown.map(card) : [el("div", "empty-state", "No relics match.")]));
+}
+
+document.getElementById("q").addEventListener("input", render);
+renderFilters();
+render();
+</script>
+</body>
+</html>
