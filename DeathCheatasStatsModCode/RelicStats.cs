@@ -67,6 +67,19 @@ public static class RelicStats
             else if (key.StartsWith("PA:")) lines.Add($"{ModelName<PowerModel>(key[3..])} applied: {v}");
             else if (key.StartsWith("O:")) lines.Add($"{ModelName<OrbModel>(key[2..])} channeled: {v}");
         }
+
+        // Cards picked from card rewards the relic modified (Silver Crucible), in pick order.
+        var picks = stats.Keys
+            .Select(key => (Order: CardRewardTracker.PickOrder(key), Key: key))
+            .Where(p => p.Order != null)
+            .OrderBy(p => p.Order)
+            .Select(p => CardName(p.Key[(p.Key.IndexOf(':') + 1)..]))
+            .ToList();
+        if (picks.Count > 0)
+        {
+            lines.Add("Cards picked:");
+            lines.AddRange(picks.Select(name => $"- {name}"));
+        }
         return lines;
     }
 
@@ -143,7 +156,7 @@ public static class RelicStats
     /// True for relics that never call Flash (Strike Dummy, Miniature Cannon, Ring of the Snake, ...).
     /// They change values silently, so their modifier effects are counted as activations instead.
     /// </summary>
-    private static bool NeverFlashes(RelicModel relic) => !CalledCommands(relic.GetType()).Contains(FlashCall);
+    public static bool NeverFlashes(RelicModel relic) => !CalledCommands(relic.GetType()).Contains(FlashCall);
 
     // Relic type -> "Class.Method" of every MegaCrit *Cmd method its code calls (plus FlashCall). Cached per type.
     private static readonly Dictionary<Type, HashSet<string>> CommandsByType = new();
@@ -284,6 +297,7 @@ public static class RelicStats
             {
                 PowerModel p => p.Title.GetFormattedText(),
                 OrbModel o => o.Title.GetFormattedText(),
+                CardModel c => c.Title,
                 _ => null,
             };
             if (!string.IsNullOrWhiteSpace(title)) return title;
@@ -294,6 +308,10 @@ public static class RelicStats
         }
         return idKey[(slash + 1)..];
     }
+
+    /// <summary>"Bash+" for "card/BASH+": the card's name, with "+" kept for upgraded cards.</summary>
+    private static string CardName(string idKey) =>
+        idKey.EndsWith('+') ? ModelName<CardModel>(idKey[..^1]) + "+" : ModelName<CardModel>(idKey);
 
     /// <summary>The relic currently running, if it's a real owned relic.</summary>
     private static RelicModel? Active()

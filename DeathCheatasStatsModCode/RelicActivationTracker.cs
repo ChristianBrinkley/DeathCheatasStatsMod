@@ -18,6 +18,8 @@ public static class RelicActivationTracker
     {
         try
         {
+            // The card reward screen flashes relics every time it opens; CardRewardTracker counts those once per reward.
+            if (CardRewardTracker.InRewardScreenRefresh) return;
             RelicStatStore.Add(__instance, RelicStatStore.Activations, 1);
         }
         catch (Exception e)
