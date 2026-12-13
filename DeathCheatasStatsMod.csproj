@@ -47,6 +47,7 @@
         <Compile Remove="materials/**" />
         <Compile Remove="shaders/**" />
         <Compile Remove="images/**" />
+        <Compile Remove="tests/**" /> <!-- the test harness is a separate project -->
         <EmbeddedResource Remove="DeathCheatasStatsMod/**" />
         <EmbeddedResource Remove="materials/**" />
         <EmbeddedResource Remove="shaders/**" />

@@ -1,0 +1,45 @@
+# Silver Crucible: one activation per card reward it upgrades (opening the same reward again
+# must not count), and the picked cards are listed in pick order. Its first 3 card rewards are upgraded.
+
+relic add SILVER_CRUCIBLE
+
+# Reward 1: open, close without picking, open again, pick.
+fight BOWLBUGS_WEAK 1
+wait combat-started
+win
+cardreward open
+cardreward skip
+cardreward open
+cardreward skip
+cardreward open
+cardreward pick
+cardreward check SILVER_CRUCIBLE 1 1
+cardreward proceed
+
+# Reward 2
+fight BOWLBUGS_WEAK 2
+wait combat-started
+win
+cardreward open
+cardreward skip
+cardreward open
+cardreward pick
+cardreward check SILVER_CRUCIBLE 2 2
+cardreward proceed
+
+# Reward 3: the relic's last charge.
+fight BOWLBUGS_WEAK 3
+wait combat-started
+win
+cardreward open
+cardreward pick
+cardreward check SILVER_CRUCIBLE 3 3
+cardreward proceed
+
+# Reward 4: the relic is used up, so nothing new is recorded.
+fight BOWLBUGS_WEAK 4
+wait combat-started
+win
+cardreward open
+cardreward pick
+cardreward check SILVER_CRUCIBLE 3 3

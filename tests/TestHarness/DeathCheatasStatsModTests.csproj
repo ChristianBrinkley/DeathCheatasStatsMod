@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- Test-only mod: starts the game's built-in scenario runner and adds console commands for scenarios.
+         Never upload it. run_tests.ps1 copies it into the mods folder for a test run and removes it afterwards. -->
+    <Import Project="..\..\Sts2PathDiscovery.props"/>
+
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <ImplicitUsings>true</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AssemblyName>DeathCheatasStatsModTests</AssemblyName>
+        <RootNamespace>DeathCheatasStatsMod.Tests</RootNamespace>
+        <NoWarn>$(NoWarn);MSB3270</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Reference Include="sts2">
+            <HintPath>$(Sts2DataDir)/sts2.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="0Harmony">
+            <HintPath>$(Sts2DataDir)/0Harmony.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="GodotSharp">
+            <HintPath>$(Sts2DataDir)/GodotSharp.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <!-- The mod under test, as published by `dotnet publish` in the repo root. -->
+        <Reference Include="DeathCheatasStatsMod">
+            <HintPath>$(ModsPath)DeathCheatasStatsMod/DeathCheatasStatsMod.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Update="DeathCheatasStatsModTests.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+</Project>
