@@ -70,19 +70,26 @@ public static class RelicStats
             else if (key.StartsWith("O:")) lines.Add($"{ModelName<OrbModel>(key[2..])} channeled: {v}");
         }
 
-        // Cards picked from card rewards the relic modified (Silver Crucible), in pick order.
-        var picks = stats.Keys
-            .Select(key => (Order: CardRewardTracker.PickOrder(key), Key: key))
+        // Cards picked from card rewards the relic modified or added (Silver Crucible, White Star), and relics
+        // obtained from relic rewards it added (Black Star), in order.
+        AddList(lines, stats, CardRewardTracker.PickPrefix, "Cards picked:", CardName);
+        AddList(lines, stats, RewardTracker.RelicPrefix, "Relics obtained:", ModelName<RelicModel>);
+        return lines;
+    }
+
+    /// <summary>Adds a heading and one "- name" line per ordered-list stat key ("&lt;prefix&gt;&lt;n&gt;:&lt;id&gt;").</summary>
+    private static void AddList(List<string> lines, Dictionary<string, int> stats, string prefix, string heading,
+        Func<string, string> name)
+    {
+        var items = stats.Keys
+            .Select(key => (Order: RewardTracker.ListOrder(prefix, key), Key: key))
             .Where(p => p.Order != null)
             .OrderBy(p => p.Order)
-            .Select(p => CardName(p.Key[(p.Key.IndexOf(':') + 1)..]))
+            .Select(p => name(p.Key[(p.Key.IndexOf(':') + 1)..]))
             .ToList();
-        if (picks.Count > 0)
-        {
-            lines.Add("Cards picked:");
-            lines.AddRange(picks.Select(name => $"- {name}"));
-        }
-        return lines;
+        if (items.Count == 0) return;
+        lines.Add(heading);
+        lines.AddRange(items.Select(item => $"- {item}"));
     }
 
     public static void Initialize(Harmony harmony)
@@ -284,7 +291,10 @@ public static class RelicStats
                     case CardsVar when calls.Contains("CardPileCmd.Draw") || calls.Contains("CardPileCmd.DrawWithoutBlockingOnOtherPlayers"):
                         keys.Add(Draw);
                         break;
-                    case GoldVar when calls.Contains("PlayerCmd.GainGold"): keys.Add(Gold); break;
+                    // Amethyst Aubergine gives its gold as a reward, claimed later.
+                    case GoldVar when calls.Contains("PlayerCmd.GainGold") || RewardTracker.ModifiesRewards(type):
+                        keys.Add(Gold);
+                        break;
                     case EnergyVar when calls.Contains("PlayerCmd.GainEnergy"): keys.Add(Energy); break;
                     default:
                         var varType = dynamicVar.GetType();
@@ -332,6 +342,7 @@ public static class RelicStats
                 PowerModel p => p.Title.GetFormattedText(),
                 OrbModel o => o.Title.GetFormattedText(),
                 CardModel c => c.Title,
+                RelicModel r => r.Title.GetFormattedText(),
                 _ => null,
             };
             if (!string.IsNullOrWhiteSpace(title)) return title;
@@ -419,7 +430,11 @@ public static class RelicStats
     });
 
     private static void OnGainEnergy(decimal amount) => Safe(() => { if (Active() is { } r) Add(r, Energy, amount); });
-    private static void OnGainGold(decimal amount) => Safe(() => { if (Active() is { } r) Add(r, Gold, amount); });
+    // Gold from a gold reward a relic added (Amethyst Aubergine) is the relic's too.
+    private static void OnGainGold(decimal amount) => Safe(() =>
+    {
+        if ((Active() ?? RewardTracker.ClaimingGoldReward) is { } r) Add(r, Gold, amount);
+    });
     private static void OnGainStars(decimal amount) => Safe(() => { if (Active() is { } r) Add(r, Stars, amount); });
 
     // ---------- Modifier effects ----------

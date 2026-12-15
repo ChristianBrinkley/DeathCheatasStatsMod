@@ -10,7 +10,8 @@ namespace DeathCheatasStatsMod.DeathCheatasStatsModCode;
 
 /// <summary>
 /// Stats for relics that change card rewards (Silver Crucible upgrades the cards in its first 3 rewards):
-/// one activation per card reward they modify, and the cards picked from those rewards.
+/// one activation per card reward they modify, and the cards picked from those rewards. Cards picked from card
+/// rewards a relic added (White Star) are recorded the same way, with <see cref="RewardTracker"/>.
 /// </summary>
 /// <remarks>
 /// The card reward screen flashes each modifying relic once per card every time it opens, so those flashes
@@ -69,8 +70,12 @@ public static class CardRewardTracker
     {
         try
         {
-            if (newPileType != PileType.Deck || card == null || !RewardCards.TryGetValue(card, out var relics)) return;
+            if (newPileType != PileType.Deck || card == null) return;
+            var relics = RewardCards.TryGetValue(card, out var modifiers) ? modifiers.ToList() : new List<RelicModel>();
             RewardCards.Remove(card);
+            // A card picked from a card reward a relic added (White Star, Prayer Wheel).
+            if (RewardTracker.ClaimingCardReward is { } source && !relics.Contains(source)) relics.Add(source);
+            if (relics.Count == 0) return;
             var cardKey = $"{card.Id.Category}/{card.Id.Entry}{(card.IsUpgraded ? "+" : "")}";
             foreach (var relic in relics)
             {
@@ -85,10 +90,5 @@ public static class CardRewardTracker
     }
 
     /// <summary>The pick order of a picked-card stat key, or null if the key isn't one.</summary>
-    public static int? PickOrder(string key)
-    {
-        if (!key.StartsWith(PickPrefix)) return null;
-        var colon = key.IndexOf(':');
-        return colon > PickPrefix.Length && int.TryParse(key[PickPrefix.Length..colon], out var n) ? n : null;
-    }
+    public static int? PickOrder(string key) => RewardTracker.ListOrder(PickPrefix, key);
 }

@@ -6,7 +6,8 @@ namespace DeathCheatasStatsMod.DeathCheatasStatsModCode;
 
 /// <summary>
 /// Finds every relic class, in the game and in other mods, and runs the per-class setup
-/// (<see cref="RelicContext.PatchRelicType"/>, <see cref="RelicStats.PatchRelicType"/>) once for each.
+/// (<see cref="RelicContext.PatchRelicType"/>, <see cref="RelicStats.PatchRelicType"/>,
+/// <see cref="RewardTracker.PatchRelicType"/>) once for each.
 /// Assemblies already loaded are scanned at startup; mods that load after this one are caught by
 /// AppDomain.AssemblyLoad, so their relics are tracked too.
 /// </summary>
@@ -46,7 +47,7 @@ public static class RelicTypeScanner
                     if (!Handled.Add(type)) continue;
                     types++;
                     hooks += RelicContext.PatchRelicType(_harmony, type);
-                    modifiers += RelicStats.PatchRelicType(_harmony, type);
+                    modifiers += RelicStats.PatchRelicType(_harmony, type) + RewardTracker.PatchRelicType(_harmony, type);
                 }
                 if (logIfAny && types > 0)
                     MainFile.Logger.Info($"Relic stats: tracking {types} relics from {assembly.GetName().Name} " +

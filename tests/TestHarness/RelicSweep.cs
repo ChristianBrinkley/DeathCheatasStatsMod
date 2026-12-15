@@ -18,9 +18,16 @@ using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
+using MegaCrit.Sts2.Core.Nodes.Rewards;
+using MegaCrit.Sts2.Core.Nodes.Screens;
+using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 using MegaCrit.Sts2.Core.Random;
+using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
@@ -230,7 +237,10 @@ public static class RelicSweep
         {
             Godot.Engine.TimeScale = 1.0;
         }
-        Log($"  timing: new run {runMs} ms, relic and fight setup {setupMs - runMs} ms, combat {clock.ElapsedMilliseconds - setupMs} ms");
+        var combatMs = clock.ElapsedMilliseconds;
+        await ClaimRewards(); // relics that add rewards (Amethyst Aubergine) or change them (Silver Crucible)
+        Log($"  timing: new run {runMs} ms, relic and fight setup {setupMs - runMs} ms, combat {combatMs - setupMs} ms, " +
+            $"rewards {clock.ElapsedMilliseconds - combatMs} ms");
 
         // Copy now: the next run clears the store.
         var stats = RelicStatStore.Get(relic);
@@ -373,6 +383,58 @@ public static class RelicSweep
             if (top == null || !_screenHandlers.TryGetValue(top.GetType(), out var handler)) return;
             Log($"  closing {top.GetType().Name}");
             await handler.HandleAsync(rng, CancellationToken.None).WaitAsync(StepTimeout);
+        }
+    }
+
+    private static readonly AccessTools.FieldRef<NCardRewardSelectionScreen, TaskCompletionSource<int?>?> CardPickPending =
+        AccessTools.FieldRefAccess<NCardRewardSelectionScreen, TaskCompletionSource<int?>?>("_completionSource");
+
+    /// <summary>
+    /// Takes every combat reward (the first card of card rewards), then proceeds. Like AutoSlay's
+    /// RewardsScreenHandler, but it waits for the screen to change instead of a fixed half second per click.
+    /// </summary>
+    private static async Task ClaimRewards()
+    {
+        await Until(() => NOverlayStack.Instance?.Peek() is NRewardsScreen, "the rewards screen did not open");
+        var tried = new HashSet<NRewardButton>();
+        for (var step = 0; step < 20; step++)
+        {
+            var top = NOverlayStack.Instance?.Peek();
+            switch (top)
+            {
+                case NCardRewardSelectionScreen cards:
+                    // Pressing a card skips the screen's 0.35 s click lockout; it only needs the screen to be waiting.
+                    await Until(() => CardPickPending(cards) != null, "the card reward screen is not waiting for a pick");
+                    var holder = UiHelper.FindAll<NCardHolder>(cards).FirstOrDefault()
+                                 ?? throw new InvalidOperationException("the card reward has no cards");
+                    holder.EmitSignal(NCardHolder.SignalName.Pressed, holder);
+                    await Until(() => NOverlayStack.Instance?.Peek() != cards, "the card reward screen did not close");
+                    continue;
+                case NRewardsScreen rewards:
+                    var hasPotionSlot = LocalContext.GetMe(RunManager.Instance.DebugOnlyGetState())?.HasOpenPotionSlots == true;
+                    var button = UiHelper.FindAll<NRewardButton>(rewards).FirstOrDefault(b =>
+                        b.IsEnabled && !tried.Contains(b) && (b.Reward is not PotionReward || hasPotionSlot));
+                    if (button == null)
+                    {
+                        var proceed = UiHelper.FindFirst<NProceedButton>(rewards);
+                        if (proceed == null) return;
+                        proceed.ForceClick();
+                        await Until(() => !Godot.GodotObject.IsInstanceValid(rewards) || NOverlayStack.Instance?.Peek() != rewards
+                                          || (NMapScreen.Instance?.IsOpen ?? false), "the rewards screen did not close");
+                        return;
+                    }
+                    tried.Add(button);
+                    button.ForceClick();
+                    // Done when the reward is taken (its button goes away) or it opened a screen (card reward).
+                    await Until(() => !Godot.GodotObject.IsInstanceValid(button) || !button.IsEnabled || !button.IsVisibleInTree()
+                                      || NOverlayStack.Instance?.Peek() != rewards, "a reward was not taken");
+                    continue;
+                default:
+                    // Something else opened (e.g. a relic's pickup choice): close it with AutoSlay's handlers.
+                    await HandleScreens();
+                    if (NOverlayStack.Instance?.Peek() == top) return;
+                    continue;
+            }
         }
     }
 
